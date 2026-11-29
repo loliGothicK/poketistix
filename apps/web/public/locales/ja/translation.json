@@ -11,6 +11,17 @@
       "Analytics": "対戦・分析"
     }
   },
+  "notifications": {
+    "title": "お知らせ",
+    "unreadCount": "未読 {{count}}件",
+    "markAllRead": "すべて既読にする",
+    "empty": "現在お知らせはありません。",
+    "importantBadge": "重要",
+    "viewAllBlog": "ブログ一覧を見る",
+    "importantBannerLabel": "重要なお知らせ",
+    "readMore": "詳細を見る",
+    "dismiss": "閉じる"
+  },
   "moveClassification": {
     "contact": "接触",
     "sound-based": "音",

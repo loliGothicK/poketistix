@@ -3,7 +3,7 @@ import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import "./globals.css";
 import { AppLayout } from "@/components/client/layout";
 import { ContentLayoutProvider } from "@/components/client/content/ContentLayoutContext";
-import { ReactNode } from "react";
+import { ReactNode, Suspense } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -70,28 +70,41 @@ export async function generateMetadata({
 
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { SuppressCancelation } from "@/components/client/SuppressCancelation";
+import { LangParamHydrator } from "@/components/client/LangParamHydrator";
+import { getAnnouncementNotifications } from "@/lib/notifications";
 export function generateStaticParams() {
   return [{ lang: "en" }, { lang: "ja" }];
 }
 
-export default async function RootLayout({
+async function LangParamSync({ params }: { readonly params: Promise<{ readonly lang: string }> }) {
+  const { lang } = await params;
+  return <LangParamHydrator lang={lang} />;
+}
+
+export default function RootLayout({
   children,
   params,
 }: Readonly<{
   readonly children: ReactNode;
   readonly params: Promise<{ readonly lang: string }>;
 }>) {
-  const { lang } = await params;
+  const notificationsByLang = {
+    en: getAnnouncementNotifications("en"),
+    ja: getAnnouncementNotifications("ja"),
+  };
 
   return (
-    <html lang={lang} suppressHydrationWarning>
+    <html suppressHydrationWarning>
       <body>
         <InitColorSchemeScript />
         <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
         <SuppressCancelation />
         <AppRouterCacheProvider>
           <ContentLayoutProvider>
-            <AppLayout lang={lang}>
+            <Suspense fallback={null}>
+              <LangParamSync params={params} />
+            </Suspense>
+            <AppLayout notificationsByLang={notificationsByLang}>
               {children}
               <Analytics />
               <SpeedInsights />

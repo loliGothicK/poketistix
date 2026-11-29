@@ -11,6 +11,17 @@
       "Analytics": "Analytics"
     }
   },
+  "notifications": {
+    "title": "Announcements",
+    "unreadCount": "{{count}} unread",
+    "markAllRead": "Mark all as read",
+    "empty": "No announcements at the moment.",
+    "importantBadge": "Important",
+    "viewAllBlog": "View all blog posts",
+    "importantBannerLabel": "Important announcement",
+    "readMore": "Read more",
+    "dismiss": "Dismiss"
+  },
   "moveClassification": {
     "contact": "Contact",
     "sound-based": "Sound",

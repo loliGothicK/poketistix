@@ -70,6 +70,8 @@ const posts = defineCollection({
     ),
     tags: v.optional(v.array(v.string()), () => []),
     draft: v.optional(v.boolean(), () => false),
+    notify: v.optional(v.boolean(), () => false),
+    notifyPriority: v.optional(v.picklist(["normal", "important"]), () => "normal"),
     content: v.string(),
   }),
   transform: transformer({ withHeadings: true }),

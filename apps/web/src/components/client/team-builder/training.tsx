@@ -1,3 +1,6 @@
+"use client";
+
+import dynamic from "next/dynamic";
 import {
   alpha,
   Autocomplete,
@@ -24,7 +27,13 @@ import {
   TableContainer,
   useMediaQuery,
 } from "@mui/material";
-import { InlineMarkdownEditor } from "@/components/client/team-builder/InlineMarkdownEditor";
+const InlineMarkdownEditor = dynamic(
+  () =>
+    import("@/components/client/team-builder/InlineMarkdownEditor").then(
+      (m) => m.InlineMarkdownEditor,
+    ),
+  { ssr: false },
+);
 import CloseIcon from "@mui/icons-material/Close";
 import Image from "next/image";
 import { useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";

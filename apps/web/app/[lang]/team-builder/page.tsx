@@ -51,7 +51,7 @@ function LoadingFallback() {
   );
 }
 
-export default async function TeamBuilderPage({
+async function TeamBuilderJsonLd({
   params,
 }: {
   readonly params: Promise<{ readonly lang: string }>;
@@ -77,9 +77,19 @@ export default async function TeamBuilderPage({
     },
   };
 
+  return <JsonLd data={webAppJsonLd} />;
+}
+
+export default function TeamBuilderPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly lang: string }>;
+}) {
   return (
     <>
-      <JsonLd data={webAppJsonLd} />
+      <Suspense fallback={null}>
+        <TeamBuilderJsonLd params={params} />
+      </Suspense>
       <Suspense fallback={<LoadingFallback />}>
         <Index regulation={"M-B"} />
       </Suspense>

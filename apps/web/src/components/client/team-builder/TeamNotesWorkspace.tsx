@@ -7,9 +7,17 @@ import EditNoteIcon from "@mui/icons-material/EditNote";
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import SportsScoreOutlinedIcon from "@mui/icons-material/SportsScoreOutlined";
 import SportsMmaOutlinedIcon from "@mui/icons-material/SportsMmaOutlined";
+import dynamic from "next/dynamic";
 import { SurfaceCard } from "@/components/common/SurfaceCard";
 import { parseTeamNotes, serializeTeamNotes, TeamNotes } from "@/lib/team-notes";
-import { InlineMarkdownEditor } from "./InlineMarkdownEditor";
+
+const InlineMarkdownEditor = dynamic(
+  () =>
+    import("@/components/client/team-builder/InlineMarkdownEditor").then(
+      (m) => m.InlineMarkdownEditor,
+    ),
+  { ssr: false },
+);
 
 interface Props {
   readonly description?: string;

@@ -39,7 +39,7 @@ import {
 import { useTheme, useColorScheme } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useSyncExternalStore, useState, useEffect } from "react";
+import { Suspense, useSyncExternalStore, useState, useEffect } from "react";
 import { useAuthSync } from "@/hooks/useAuthSync";
 import { TeamMergeDialog } from "@/components/client/TeamMergeDialog";
 import { AuthButton } from "@/components/client/AuthButton";
@@ -47,13 +47,21 @@ import { Footer } from "@/components/client/Footer";
 import { LangProvider, LocalizedLink as Link } from "@/components/client/LocalizedLink";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { supportedLanguageOptions } from "@/i18n/config";
+import { useAtomValue } from "jotai";
+import { defaultLanguage, getInitialLanguage, supportedLanguageOptions } from "@/i18n/config";
+import { routeLangAtom } from "@/components/client/LangParamHydrator";
 import { theme } from "@/theme/theme";
 import { SurfaceCard } from "@/components/common/SurfaceCard";
 import { flexRowCenter, iconButtonBordered, sectionLabel } from "@/theme/sx";
 import MenuIcon from "@mui/icons-material/Menu";
 import BugReportRoundedIcon from "@mui/icons-material/BugReportRounded";
 import { BugReportProvider, BugReportDialog, useBugReport } from "@/components/client/feedback";
+import {
+  ImportantAnnouncementBanner,
+  NotificationBell,
+  NotificationReadSync,
+} from "@/components/client/notifications";
+import type { AnnouncementNotification } from "@/store/notifications";
 import { APP_VERSION } from "@/config/version";
 
 const SIDE_MENU_WIDTH = 240;
@@ -264,9 +272,11 @@ function SideMenuContent({ onNavigate }: { readonly onNavigate?: () => void }) {
 function AppControls({
   language,
   onLanguageChange,
+  notifications,
 }: {
   readonly language: string;
   readonly onLanguageChange: (language: string) => void;
+  readonly notifications: readonly AnnouncementNotification[];
 }) {
   const { mode, setMode } = useColorScheme();
   const { t } = useTranslation();
@@ -325,6 +335,7 @@ function AppControls({
           )}
         </IconButton>
       </Tooltip>
+      <NotificationBell notifications={notifications} language={language} />
       <AuthButton />
     </Stack>
   );
@@ -334,10 +345,12 @@ function ResponsiveAppBar({
   language,
   onLanguageChange,
   onOpenNav,
+  notifications,
 }: {
   readonly language: string;
   readonly onLanguageChange: (language: string) => void;
   readonly onOpenNav: () => void;
+  readonly notifications: readonly AnnouncementNotification[];
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -516,7 +529,11 @@ function ResponsiveAppBar({
         </Box>
 
         {/* ===== 右: コントロール ===== */}
-        <AppControls language={language} onLanguageChange={onLanguageChange} />
+        <AppControls
+          language={language}
+          onLanguageChange={onLanguageChange}
+          notifications={notifications}
+        />
       </Toolbar>
     </AppBar>
   );
@@ -628,21 +645,40 @@ function AuthSyncEffect() {
   );
 }
 
+const emptySubscribe = () => () => {};
+
 export function AppLayout({
   children,
   lang,
+  notificationsByLang,
 }: Readonly<{
   readonly children: ReactNode;
-  readonly lang: string;
+  readonly lang?: string;
+  readonly notificationsByLang?: {
+    readonly en: readonly AnnouncementNotification[];
+    readonly ja: readonly AnnouncementNotification[];
+  };
 }>) {
   const router = useRouter();
   const { i18n } = useTranslation();
+  const routeLang = useAtomValue(routeLangAtom);
+  const clientInitialLang = useSyncExternalStore(
+    emptySubscribe,
+    () => getInitialLanguage(),
+    () => defaultLanguage,
+  );
 
-  if (typeof window === "undefined" && i18n.resolvedLanguage !== lang) {
-    void i18n.changeLanguage(lang);
+  const activeLang = lang ?? routeLang ?? clientInitialLang;
+  const notifications = notificationsByLang
+    ? activeLang === "ja"
+      ? notificationsByLang.ja
+      : notificationsByLang.en
+    : [];
+
+  if (typeof window === "undefined" && i18n.resolvedLanguage !== activeLang) {
+    void i18n.changeLanguage(activeLang);
   }
 
-  const activeLang = lang || i18n.resolvedLanguage || "en";
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [queryClient] = useState(
     () =>
@@ -660,10 +696,10 @@ export function AppLayout({
   );
 
   useEffect(() => {
-    if (lang && i18n.resolvedLanguage !== lang) {
-      void i18n.changeLanguage(lang);
+    if (activeLang && i18n.resolvedLanguage !== activeLang) {
+      void i18n.changeLanguage(activeLang);
     }
-  }, [lang, i18n]);
+  }, [activeLang, i18n]);
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_KEYS.language, activeLang);
@@ -690,6 +726,9 @@ export function AppLayout({
           <CssBaseline />
           <BugReportProvider>
             <AuthSyncEffect />
+            <Suspense fallback={null}>
+              <NotificationReadSync notifications={notifications} />
+            </Suspense>
             <Box
               sx={{
                 display: "flex",
@@ -705,7 +744,9 @@ export function AppLayout({
                 language={activeLang}
                 onLanguageChange={handleLanguageChange}
                 onOpenNav={() => setMobileNavOpen(true)}
+                notifications={notifications}
               />
+              <ImportantAnnouncementBanner notifications={notifications} />
               <Box
                 sx={{
                   display: "grid",
