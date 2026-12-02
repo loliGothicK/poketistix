@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+
+### Minor Changes
+
+- Features:
+
+    - regulation: Added support for **Regulation M-D**
+    - notifications: Added an announcement notification bell in the header
+
 ## 0.9.0
 
 ### Minor Changes

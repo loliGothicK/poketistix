@@ -867,56 +867,6 @@ describe("resolveDamageInput", () => {
       });
       expect(res?.spreadModifier).toBe(M.SPREAD);
     });
-
-    it("deals single-target damage (1.0x) to Commander-merged Dondozo with all-opponents moves in doubles", () => {
-      const res = resolveDamageInput({
-        ...defaultContext,
-        attacker: { ...defaultPanel, identifier: "charizard", ability: "blaze", move: "heat-wave" },
-        defender: {
-          ...defaultPanel,
-          identifier: "dondozo",
-          ability: "unaware",
-          conditions: { commander: true },
-        },
-        isDoubles: true,
-      });
-      expect(res?.spreadModifier).toBe(M.NEUTRAL);
-    });
-
-    it("keeps spread damage (0.75x) for all-pokemon moves (e.g. Earthquake) against Commander-merged Dondozo", () => {
-      const res = resolveDamageInput({
-        ...defaultContext,
-        attacker: {
-          ...defaultPanel,
-          identifier: "garchomp",
-          ability: "rough-skin",
-          move: "earthquake",
-        },
-        defender: {
-          ...defaultPanel,
-          identifier: "dondozo",
-          ability: "unaware",
-          conditions: { commander: true },
-        },
-        isDoubles: true,
-      });
-      expect(res?.spreadModifier).toBe(M.SPREAD);
-    });
-
-    it("ignores stale commander condition when defender is not Dondozo", () => {
-      const res = resolveDamageInput({
-        ...defaultContext,
-        attacker: { ...defaultPanel, identifier: "charizard", ability: "blaze", move: "heat-wave" },
-        defender: {
-          ...defaultPanel,
-          identifier: "venusaur",
-          ability: "overgrow",
-          conditions: { commander: true },
-        },
-        isDoubles: true,
-      });
-      expect(res?.spreadModifier).toBe(M.SPREAD);
-    });
   });
 
   describe("Regulation M-D mechanics", () => {

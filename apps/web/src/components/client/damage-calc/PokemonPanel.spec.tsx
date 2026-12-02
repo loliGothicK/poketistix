@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { PokemonPanel } from "./PokemonPanel";
 import { ThemeProvider, createTheme } from "@mui/material";
 import type { PokemonPanelState } from "./useDamageCalcPage";
@@ -32,7 +32,6 @@ const resources = {
         auroraVeil: "Aurora Veil",
         helpingHand: "Helping Hand",
         powerSpot: "Power Spot",
-        commander: "Commander (Merged)",
         loadFromBox: "Load from Box",
       },
     },
@@ -188,47 +187,5 @@ describe("PokemonPanel UI Conditions", () => {
   it("renders 'Load from Box' button", () => {
     renderPanel();
     expect(screen.getByRole("button", { name: /Load from Box/i })).toBeDefined();
-  });
-
-  it("renders Commander checkbox only for Dondozo in doubles and toggles +2 stat boosts", () => {
-    const dondozoPanel: PokemonPanelState = {
-      ...defaultPanel,
-      identifier: "dondozo",
-      ability: "unaware",
-      boosts: {},
-      conditions: {},
-    };
-
-    // Not shown for non-Dondozo
-    const { unmount: unmountGengar } = renderPanel({ role: "defender", isDoubles: true });
-    expect(screen.queryByLabelText("Commander (Merged)")).toBeNull();
-    unmountGengar();
-
-    // Not shown in singles
-    const { unmount: unmountSingles } = renderPanel({
-      role: "defender",
-      value: dondozoPanel,
-      isDoubles: false,
-    });
-    expect(screen.queryByLabelText("Commander (Merged)")).toBeNull();
-    unmountSingles();
-
-    // Shown for Dondozo in doubles and applies +2 to Atk/Def/SpA/SpD/Spe
-    const onChange = vi.fn();
-    renderPanel({
-      role: "defender",
-      value: dondozoPanel,
-      onChange,
-      isDoubles: true,
-    });
-    const checkbox = screen.getByLabelText("Commander (Merged)");
-    expect(checkbox).toBeDefined();
-
-    fireEvent.click(checkbox);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const updater = onChange.mock.calls[0][0] as (prev: PokemonPanelState) => PokemonPanelState;
-    const next = updater(dondozoPanel);
-    expect(next.conditions.commander).toBe(true);
-    expect(next.boosts).toEqual({ atk: 2, def: 2, spa: 2, spd: 2, spe: 2 });
   });
 });

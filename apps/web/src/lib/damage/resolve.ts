@@ -487,13 +487,6 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
     }
   }
 
-  const isCommanderDondozo = defender.identifier === "dondozo" && Boolean(dc.commander);
-  // In Pokémon Champions, a Commander-merged Dondozo occupies the opposing side alone,
-  // so opposing spread moves (`all-opponents`) deal single-target damage (1.0x) instead of 0.75x.
-  const isSpreadHit =
-    isDoubles &&
-    (move.range === "all-pokemon" || (move.range === "all-opponents" && !isCommanderDondozo));
-
   const input: DamageInput = {
     level: 50,
     basePower,
@@ -504,7 +497,9 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
     isPhysical,
     moveType,
     defenderType1: defType1,
-    spreadModifier: spreadModifier(isSpreadHit),
+    spreadModifier: spreadModifier(
+      isDoubles && (move.range === "all-opponents" || move.range === "all-pokemon"),
+    ),
     weatherModifier: weatherModifier(weather, moveType),
     isCrit,
     critModifier: M.CRIT,
