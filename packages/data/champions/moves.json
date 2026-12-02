@@ -888,7 +888,7 @@
       "type": "Normal",
       "category": "status",
       "power": null,
-      "accuracy": 85,
+      "accuracy": 100,
       "range": "single-target",
       "pp": 20,
       "priority": 0,
@@ -1286,16 +1286,30 @@
       "type": "Rock",
       "category": "physical",
       "power": 75,
-      "accuracy": 90,
+      "accuracy": 95,
       "range": "all-opponents",
       "pp": 12,
       "priority": 0,
       "classifications": [],
       "secondary": {
-        "chance": 30,
+        "chance": 20,
         "volatile_status": "flinch"
       },
       "flags_protect": true,
+      "flags_contact": false
+    },
+    {
+      "id": 160,
+      "identifier": "conversion",
+      "type": "Normal",
+      "category": "status",
+      "power": null,
+      "accuracy": null,
+      "range": "self",
+      "pp": 20,
+      "priority": 0,
+      "classifications": [],
+      "flags_protect": false,
       "flags_contact": false
     },
     {
@@ -1432,6 +1446,20 @@
       "classifications": ["contact"],
       "flags_protect": true,
       "flags_contact": true
+    },
+    {
+      "id": 176,
+      "identifier": "conversion-2",
+      "type": "Normal",
+      "category": "status",
+      "power": null,
+      "accuracy": null,
+      "range": "single-target",
+      "pp": 20,
+      "priority": 0,
+      "classifications": [],
+      "flags_protect": false,
+      "flags_contact": false
     },
     {
       "id": 178,
@@ -1845,7 +1873,7 @@
       "type": "Steel",
       "category": "physical",
       "power": 70,
-      "accuracy": 90,
+      "accuracy": 100,
       "range": "single-target",
       "pp": 20,
       "priority": 0,
@@ -2840,6 +2868,46 @@
       "flags_charge": true
     },
     {
+      "id": 295,
+      "identifier": "luster-purge",
+      "type": "Psychic",
+      "category": "special",
+      "power": 95,
+      "accuracy": 100,
+      "range": "single-target",
+      "pp": 8,
+      "priority": 0,
+      "classifications": [],
+      "secondary": {
+        "chance": 50,
+        "boosts": {
+          "spd": -1
+        }
+      },
+      "flags_protect": true,
+      "flags_contact": false
+    },
+    {
+      "id": 296,
+      "identifier": "mist-ball",
+      "type": "Psychic",
+      "category": "special",
+      "power": 95,
+      "accuracy": 100,
+      "range": "single-target",
+      "pp": 8,
+      "priority": 0,
+      "classifications": ["ball-and-bomb"],
+      "secondary": {
+        "chance": 50,
+        "boosts": {
+          "spa": -1
+        }
+      },
+      "flags_protect": true,
+      "flags_contact": false
+    },
+    {
       "id": 297,
       "identifier": "feather-dance",
       "type": "Flying",
@@ -3104,7 +3172,7 @@
       "type": "Steel",
       "category": "status",
       "power": null,
-      "accuracy": 85,
+      "accuracy": 100,
       "range": "single-target",
       "pp": 20,
       "priority": 0,
@@ -4795,6 +4863,35 @@
       "multihit": 2
     },
     {
+      "id": 462,
+      "identifier": "crush-grip",
+      "type": "Normal",
+      "category": "physical",
+      "power": 120,
+      "accuracy": 100,
+      "range": "single-target",
+      "pp": 8,
+      "priority": 0,
+      "classifications": ["contact"],
+      "flags_protect": true,
+      "flags_contact": true
+    },
+    {
+      "id": 463,
+      "identifier": "magma-storm",
+      "type": "Fire",
+      "category": "special",
+      "power": 100,
+      "accuracy": 75,
+      "range": "single-target",
+      "pp": 8,
+      "priority": 0,
+      "classifications": [],
+      "flags_protect": true,
+      "flags_contact": false,
+      "volatile_status": "partiallytrapped"
+    },
+    {
       "id": 466,
       "identifier": "ominous-wind",
       "type": "Ghost",
@@ -5489,7 +5586,7 @@
       "type": "Ice",
       "category": "special",
       "power": 60,
-      "accuracy": 90,
+      "accuracy": 100,
       "range": "single-target",
       "pp": 12,
       "priority": 0,
@@ -7460,6 +7557,35 @@
       "flags_contact": false
     },
     {
+      "id": 819,
+      "identifier": "thunder-cage",
+      "type": "Electric",
+      "category": "special",
+      "power": 80,
+      "accuracy": 90,
+      "range": "single-target",
+      "pp": 16,
+      "priority": 0,
+      "classifications": [],
+      "flags_protect": true,
+      "flags_contact": false,
+      "volatile_status": "partiallytrapped"
+    },
+    {
+      "id": 820,
+      "identifier": "dragon-energy",
+      "type": "Dragon",
+      "category": "special",
+      "power": 150,
+      "accuracy": 100,
+      "range": "all-opponents",
+      "pp": 8,
+      "priority": 0,
+      "classifications": [],
+      "flags_protect": true,
+      "flags_contact": false
+    },
+    {
       "id": 826,
       "identifier": "eerie-spell",
       "type": "Psychic",
@@ -7780,6 +7906,20 @@
       "flags_contact": false
     },
     {
+      "id": 856,
+      "identifier": "order-up",
+      "type": "Dragon",
+      "category": "physical",
+      "power": 80,
+      "accuracy": 100,
+      "range": "single-target",
+      "pp": 12,
+      "priority": 0,
+      "classifications": [],
+      "flags_protect": true,
+      "flags_contact": false
+    },
+    {
       "id": 857,
       "identifier": "jet-punch",
       "type": "Water",
@@ -7899,6 +8039,20 @@
       },
       "flags_protect": true,
       "flags_contact": true
+    },
+    {
+      "id": 867,
+      "identifier": "doodle",
+      "type": "Normal",
+      "category": "status",
+      "power": null,
+      "accuracy": 100,
+      "range": "single-target",
+      "pp": 12,
+      "priority": 0,
+      "classifications": [],
+      "flags_protect": false,
+      "flags_contact": false
     },
     {
       "id": 869,

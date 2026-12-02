@@ -98,5 +98,39 @@ export const REG_M_C = [
   10325,
 ];
 
-export const REGULATIONS = ["M-A", "M-B", "M-C"] as const;
+export const REG_M_D = [
+  ...REG_M_C,
+  326,
+  330,
+  335,
+  336,
+  352,
+  377,
+  378,
+  379,
+  380,
+  10062,
+  381,
+  10063,
+  474,
+  485,
+  10311,
+  486,
+  615,
+  638,
+  639,
+  640,
+  894,
+  895,
+  945,
+  973,
+  977,
+  978,
+  10258,
+  10259,
+  10322,
+  10116,
+];
+
+export const REGULATIONS = ["M-A", "M-B", "M-C", "M-D"] as const;
 export type Regulation = (typeof REGULATIONS)[number];

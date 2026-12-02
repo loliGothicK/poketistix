@@ -21,15 +21,6 @@ const nextConfig: NextConfig = {
   },
   images: {
     unoptimized: true,
-    remotePatterns: [
-      {
-        protocol: "https" as const,
-        hostname: "championsbattledata.com",
-        port: "",
-        pathname: "/pokemon_champions_assets/**/*.png",
-        search: "",
-      },
-    ],
   },
   webpack(config: Configuration, { isServer }) {
     config.experiments = {

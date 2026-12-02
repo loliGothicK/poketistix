@@ -21,6 +21,7 @@ impl BattleKifu {
             Regulation::MA => "M-A",
             Regulation::MB => "M-B",
             Regulation::MC => "M-C",
+            Regulation::MD => "M-D",
         };
         let _ = writeln!(out, "[Regulation \"{reg_str}\"]");
         let sheet_str = if self.is_open_team_sheet {
@@ -243,6 +244,7 @@ impl BattleKifu {
                             regulation = match val.to_uppercase().as_str() {
                                 "M-B" | "MB" => Regulation::MB,
                                 "M-C" | "MC" | "CHAMPIONS" => Regulation::MC,
+                                "M-D" | "MD" => Regulation::MD,
                                 _ => Regulation::MA,
                             };
                         }

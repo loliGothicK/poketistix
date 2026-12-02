@@ -59,10 +59,14 @@ const DAMAGE_CALC_ITEM_MULTIPLIERS: Record<string, string> = {
   [TYPE_BOOST_ITEM]: "×1.2",
   "choice-band": "×1.5",
   "choice-specs": "×1.5",
+  "assault-vest": "×1.5",
   "life-orb": "×1.3",
   "expert-belt": "×1.2",
   "muscle-band": "×1.1",
   "wise-glasses": "×1.1",
+  metronome: "×1.2〜2.0",
+  "choice-scarf": "",
+  "iron-ball": "",
 };
 
 export const useDamageCalcItemOptions = (): readonly SlugOption[] => {
@@ -76,12 +80,13 @@ export const useDamageCalcItemOptions = (): readonly SlugOption[] => {
       label: `${t("damageCalc.typeBoostItem")} (${DAMAGE_CALC_ITEM_MULTIPLIERS[TYPE_BOOST_ITEM]})`,
     });
 
-    // Individual items, with their damage multiplier appended to the label
-    for (const identifier of ["life-orb", "expert-belt", "muscle-band", "wise-glasses"]) {
-      const mult = DAMAGE_CALC_ITEM_MULTIPLIERS[identifier];
+    // Individual items, with their damage multiplier appended to the label when applicable
+    for (const [identifier, mult] of Object.entries(DAMAGE_CALC_ITEM_MULTIPLIERS)) {
+      if (identifier === TYPE_BOOST_ITEM) continue;
+      const name = t(`items.${identifier}.name`);
       options.push({
         slug: identifier,
-        label: `${t(`items.${identifier}.name`)} (${mult})`,
+        label: mult ? `${name} (${mult})` : name,
       });
     }
 

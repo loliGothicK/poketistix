@@ -1037,6 +1037,80 @@
       "identifier": "garchompite-z",
       "category": "mega-evolution",
       "type": "mega-evolution"
+    },
+    {
+      "id": 197,
+      "identifier": "choice-band",
+      "category": "held-item",
+      "is_choice_band": true,
+      "type": "power-boost"
+    },
+    {
+      "id": 249,
+      "identifier": "toxic-orb",
+      "category": "held-item",
+      "type": "other"
+    },
+    {
+      "id": 250,
+      "identifier": "flame-orb",
+      "category": "held-item",
+      "type": "other"
+    },
+    {
+      "id": 274,
+      "identifier": "choice-specs",
+      "category": "held-item",
+      "is_choice_specs": true,
+      "type": "power-boost"
+    },
+    {
+      "id": 679,
+      "identifier": "weakness-policy",
+      "category": "held-item",
+      "type": "stat-boost"
+    },
+    {
+      "id": 680,
+      "identifier": "assault-vest",
+      "category": "held-item",
+      "type": "stat-boost"
+    },
+    {
+      "id": 832,
+      "identifier": "adrenaline-orb",
+      "category": "held-item",
+      "type": "stat-boost"
+    },
+    {
+      "id": 1648,
+      "identifier": "mirror-herb",
+      "category": "held-item",
+      "type": "stat-boost"
+    },
+    {
+      "id": 747,
+      "identifier": "latiasite",
+      "category": "mega-evolution",
+      "type": "mega-evolution"
+    },
+    {
+      "id": 748,
+      "identifier": "latiosite",
+      "category": "mega-evolution",
+      "type": "mega-evolution"
+    },
+    {
+      "id": 2218,
+      "identifier": "heatranite",
+      "category": "mega-evolution",
+      "type": "mega-evolution"
+    },
+    {
+      "id": 2219,
+      "identifier": "tatsugirinite",
+      "category": "mega-evolution",
+      "type": "mega-evolution"
     }
   ]
 }

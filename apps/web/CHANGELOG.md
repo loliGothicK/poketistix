@@ -6,7 +6,7 @@
 
 - Features (Preview):
 
-    - kifu (Preview): Introduced **PBN (Pokémon Battle Notation)** (`.pbn`), a human-readable battle log format tailored for *Pokémon Champions*, along with its specification documentation (`/docs/pbn-specification`)
+    - kifu (Preview): Introduced **PBN (Pokémon Battle Notation)** (`.pbn`), a human-readable battle log format tailored for _Pokémon Champions_, along with its specification documentation (`/docs/pbn-specification`)
     - battle-record (Preview): Added **Import from Video** in `/battle-record` to analyze battle recordings (MP4 / WebM / MOV) in the browser, extract timestamped PBN logs, review and edit events alongside video seeking, and apply results to the battle record form
 
 - Performance:

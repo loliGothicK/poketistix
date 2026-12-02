@@ -683,11 +683,7 @@ impl Battle {
             p.hp.into_inner() > 0 && p.ability.as_ref().map(|a| a.as_str()) == Some("shadowtag")
         });
 
-        if opp_has_shadow_tag && !pkmn_has_shadow_tag {
-            return false;
-        }
-
-        true
+        !(opp_has_shadow_tag && !pkmn_has_shadow_tag)
     }
 
     #[allow(clippy::too_many_arguments)]

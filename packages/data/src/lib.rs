@@ -779,6 +779,24 @@ pub fn generate_regulation_meta(_item: TokenStream) -> TokenStream {
     }
 
     let mc_patches_opt = patches_json.get("M-C").and_then(|v| v.get("pokemon"));
+    let md_patches_opt = patches_json.get("M-D").and_then(|v| v.get("pokemon"));
+
+    let apply_patch_entry = |moves: &mut Vec<u32>, patch: &Value| {
+        if let Some(remove) = patch.get("remove_moves").and_then(|v| v.as_array()) {
+            let to_remove: std::collections::HashSet<u32> = remove
+                .iter()
+                .filter_map(|v| v.as_u64().map(|x| x as u32))
+                .collect();
+            moves.retain(|m| !to_remove.contains(m));
+        }
+        if let Some(add) = patch.get("add_moves").and_then(|v| v.as_array()) {
+            for m in add.iter().filter_map(|v| v.as_u64().map(|x| x as u32)) {
+                if !moves.contains(&m) {
+                    moves.push(m);
+                }
+            }
+        }
+    };
 
     // First compute MC moves applying direct patches
     let mut mc_moves_by_id: std::collections::HashMap<u64, Vec<u32>> =
@@ -788,20 +806,7 @@ pub fn generate_regulation_meta(_item: TokenStream) -> TokenStream {
         if let Some(mc_patches) = mc_patches_opt {
             let id_str = id.to_string();
             if let Some(p) = mc_patches.get(&id_str) {
-                if let Some(remove) = p.get("remove_moves").and_then(|v| v.as_array()) {
-                    let to_remove: std::collections::HashSet<u32> = remove
-                        .iter()
-                        .filter_map(|v| v.as_u64().map(|x| x as u32))
-                        .collect();
-                    mc_moves.retain(|m| !to_remove.contains(m));
-                }
-                if let Some(add) = p.get("add_moves").and_then(|v| v.as_array()) {
-                    for m in add.iter().filter_map(|v| v.as_u64().map(|x| x as u32)) {
-                        if !mc_moves.contains(&m) {
-                            mc_moves.push(m);
-                        }
-                    }
-                }
+                apply_patch_entry(&mut mc_moves, p);
             }
         }
         mc_moves_by_id.insert(*id, mc_moves);
@@ -820,6 +825,33 @@ pub fn generate_regulation_meta(_item: TokenStream) -> TokenStream {
         }
     }
 
+    // Compute MD moves cumulatively on top of MC moves
+    let mut md_moves_by_id: std::collections::HashMap<u64, Vec<u32>> =
+        std::collections::HashMap::new();
+    for (id, _identifier, _species_id, _base_moves) in &pokemon_entries {
+        let mut md_moves = mc_moves_by_id.get(id).cloned().unwrap_or_default();
+        if let Some(md_patches) = md_patches_opt {
+            let id_str = id.to_string();
+            if let Some(p) = md_patches.get(&id_str) {
+                apply_patch_entry(&mut md_moves, p);
+            }
+        }
+        md_moves_by_id.insert(*id, md_moves);
+    }
+
+    // Inherit MD moves from base species for Mega forms that do not have an explicit M-D patch
+    for (id, identifier, species_id, _base_moves) in &pokemon_entries {
+        if identifier.contains("-mega")
+            && let Some(sid) = species_id
+        {
+            let has_patch =
+                md_patches_opt.is_some_and(|patches| patches.get(id.to_string()).is_some());
+            if !has_patch && let Some(base_md) = md_moves_by_id.get(sid).cloned() {
+                md_moves_by_id.insert(*id, base_md);
+            }
+        }
+    }
+
     // Prepare match arms for get_pokemon_moves(slug: &str, reg: Regulation) -> Option<&'static [u32]>
     let mut move_arms = Vec::new();
 
@@ -829,15 +861,18 @@ pub fn generate_regulation_meta(_item: TokenStream) -> TokenStream {
         // MA and MB currently have no move patches, so they use base_moves
         let ma_mb_moves = base_moves;
         let mc_moves = mc_moves_by_id.get(id).unwrap();
+        let md_moves = md_moves_by_id.get(id).unwrap();
 
         // Generate arms
         let ma_mb_tokens = quote! { &[#(#ma_mb_moves),*] };
         let mc_tokens = quote! { &[#(#mc_moves),*] };
+        let md_tokens = quote! { &[#(#md_moves),*] };
 
         move_arms.push(quote! {
             (#clean_slug, Regulation::MA) => Some(#ma_mb_tokens),
             (#clean_slug, Regulation::MB) => Some(#ma_mb_tokens),
             (#clean_slug, Regulation::MC) => Some(#mc_tokens),
+            (#clean_slug, Regulation::MD) => Some(#md_tokens),
         });
     }
 
@@ -874,6 +909,11 @@ pub fn generate_regulation_meta(_item: TokenStream) -> TokenStream {
         40, 53, 10108, 83, 122, 317, 10307, 373, 10089, 10309, 10310, 673, 768, 10316, 812, 815,
         818, 828, 849, 10184, 853, 863, 865, 871, 876, 10186, 923, 930, 931, 10260, 10261, 10262,
         943, 998, 10325,
+    ];
+
+    let reg_md_additional_ids: &[u64] = &[
+        326, 330, 335, 336, 352, 377, 378, 379, 380, 10062, 381, 10063, 474, 485, 10311, 486, 615,
+        638, 639, 640, 894, 895, 945, 973, 977, 978, 10258, 10259, 10322, 10116,
     ];
 
     let mut allowed_pokemon_arms = Vec::new();
@@ -921,6 +961,18 @@ pub fn generate_regulation_meta(_item: TokenStream) -> TokenStream {
         });
     }
 
+    let mut md_set = mc_set.clone();
+    for id in reg_md_additional_ids {
+        if let Some(slug) = id_to_slug.get(id) {
+            md_set.insert(slug.clone());
+        }
+    }
+    for slug in &md_set {
+        allowed_pokemon_arms.push(quote! {
+            (#slug, Regulation::MD) => true,
+        });
+    }
+
     let expanded = quote! {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
         pub enum Regulation {
@@ -930,6 +982,8 @@ pub fn generate_regulation_meta(_item: TokenStream) -> TokenStream {
             MB,
             #[serde(rename = "M-C")]
             MC,
+            #[serde(rename = "M-D")]
+            MD,
         }
 
         pub fn get_move_slug_by_id(move_id: u32) -> Option<&'static str> {

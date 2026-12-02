@@ -127,5 +127,141 @@
         "add_moves": [163]
       }
     }
+  },
+  "M-D": {
+    "pokemon": {
+      "15": {
+        "slug": "beedrill",
+        "add_moves": [355]
+      },
+      "65": {
+        "slug": "alakazam",
+        "add_moves": [244]
+      },
+      "121": {
+        "slug": "starmie",
+        "add_moves": [244]
+      },
+      "122": {
+        "slug": "mr-mime",
+        "add_moves": [244]
+      },
+      "134": {
+        "slug": "vaporeon",
+        "add_moves": [583]
+      },
+      "135": {
+        "slug": "jolteon",
+        "add_moves": [583]
+      },
+      "136": {
+        "slug": "flareon",
+        "add_moves": [583]
+      },
+      "196": {
+        "slug": "espeon",
+        "add_moves": [583]
+      },
+      "197": {
+        "slug": "umbreon",
+        "add_moves": [472, 583]
+      },
+      "303": {
+        "slug": "mawile",
+        "add_moves": [244]
+      },
+      "334": {
+        "slug": "altaria",
+        "add_moves": [244]
+      },
+      "351": {
+        "slug": "castform",
+        "add_moves": [244]
+      },
+      "359": {
+        "slug": "absol",
+        "add_moves": [244]
+      },
+      "407": {
+        "slug": "roserade",
+        "add_moves": [244]
+      },
+      "461": {
+        "slug": "weavile",
+        "add_moves": [244]
+      },
+      "470": {
+        "slug": "leafeon",
+        "add_moves": [583]
+      },
+      "471": {
+        "slug": "glaceon",
+        "add_moves": [583]
+      },
+      "479": {
+        "slug": "rotom",
+        "add_moves": [244]
+      },
+      "500": {
+        "slug": "emboar",
+        "add_moves": [303]
+      },
+      "510": {
+        "slug": "liepard",
+        "add_moves": [244]
+      },
+      "518": {
+        "slug": "musharna",
+        "add_moves": [244]
+      },
+      "531": {
+        "slug": "audino",
+        "add_moves": [244]
+      },
+      "563": {
+        "slug": "cofagrigus",
+        "add_moves": [244]
+      },
+      "587": {
+        "slug": "emolga",
+        "add_moves": [366]
+      },
+      "635": {
+        "slug": "hydreigon",
+        "add_moves": [355]
+      },
+      "685": {
+        "slug": "slurpuff",
+        "add_moves": [244]
+      },
+      "780": {
+        "slug": "drampa",
+        "add_moves": [244]
+      },
+      "979": {
+        "slug": "annihilape",
+        "add_moves": [244]
+      },
+      "10008": {
+        "slug": "rotom-heat",
+        "add_moves": [244]
+      },
+      "10009": {
+        "slug": "rotom-wash",
+        "add_moves": [244]
+      },
+      "10010": {
+        "slug": "rotom-frost",
+        "add_moves": [244]
+      },
+      "10011": {
+        "slug": "rotom-fan",
+        "add_moves": [244]
+      },
+      "10012": {
+        "slug": "rotom-mow",
+        "add_moves": [244]
+      }
+    }
   }
 }

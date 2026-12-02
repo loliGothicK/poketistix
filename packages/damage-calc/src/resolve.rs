@@ -187,7 +187,36 @@ pub fn resolve_damage_input(ctx: &ResolveContext) -> Option<DamageInput> {
         ident == safe_move_id
     })?;
 
-    let base_power = move_data["power"].as_u64().unwrap_or(0) as u16;
+    let ratio_bp = |base: u32, cur: Option<i32>, max: Option<i32>, fallback_max: u32| -> u16 {
+        let denom = max
+            .filter(|&v| v > 0)
+            .map(|v| v as u32)
+            .unwrap_or_else(|| fallback_max.max(1));
+        let num = cur.map(|v| v.max(0) as u32).unwrap_or(denom);
+        ((base * num) / denom).max(1) as u16
+    };
+
+    let base_power = match safe_move_id.as_str() {
+        "eruption" | "waterspout" | "dragonenergy" => ratio_bp(
+            150,
+            ctx.attacker.hp_current,
+            ctx.attacker.hp_max,
+            attacker_stats[0],
+        ),
+        "crushgrip" | "wringout" => ratio_bp(
+            120,
+            ctx.defender.hp_current,
+            ctx.defender.hp_max,
+            defender_stats[0],
+        ),
+        "hardpress" => ratio_bp(
+            100,
+            ctx.defender.hp_current,
+            ctx.defender.hp_max,
+            defender_stats[0],
+        ),
+        _ => move_data["power"].as_u64().unwrap_or(0) as u16,
+    };
     let category = move_data["category"].as_str().unwrap_or("status");
     let is_physical = category == "physical";
 
@@ -213,11 +242,30 @@ pub fn resolve_damage_input(ctx: &ResolveContext) -> Option<DamageInput> {
         defender_stats[4]
     };
 
+    let atk_ability = normalize_slug(ctx.attacker.ability.as_deref());
+    let def_ability_raw = normalize_slug(ctx.defender.ability.as_deref());
+    let ignores_def_ability = matches!(
+        atk_ability.as_str(),
+        "moldbreaker" | "teravolt" | "turboblaze"
+    );
+    let def_ability = if ignores_def_ability {
+        ""
+    } else {
+        def_ability_raw.as_str()
+    };
+
+    let atk_item = normalize_slug(ctx.attacker.item.as_deref());
+    let def_item = normalize_slug(ctx.defender.item.as_deref());
+
     let atk_types = resolve_types(atk_data)?;
     let mut stab_modifier = 4096;
     for t in atk_types {
         if t.as_str().unwrap_or("").eq_ignore_ascii_case(move_type_str) {
-            stab_modifier = 6144;
+            stab_modifier = if atk_ability == "adaptability" {
+                8192
+            } else {
+                6144
+            };
             break;
         }
     }
@@ -238,6 +286,26 @@ pub fn resolve_damage_input(ctx: &ResolveContext) -> Option<DamageInput> {
         }
     }
 
+    let mut bp_modifiers = vec![];
+    if atk_item == "typeboost" {
+        bp_modifiers.push(4915);
+    } else if (atk_item == "muscleband" && is_physical)
+        || (atk_item == "wiseglasses" && !is_physical)
+    {
+        bp_modifiers.push(4505);
+    }
+
+    let mut attack_modifiers = vec![];
+    if (atk_item == "choiceband" && is_physical) || (atk_item == "choicespecs" && !is_physical) {
+        attack_modifiers.push(6144);
+    }
+    match atk_ability.as_str() {
+        "transistor" if move_type == Type::Electric => attack_modifiers.push(5324),
+        "dragonsmaw" if move_type == Type::Dragon => attack_modifiers.push(6144),
+        "slowstart" if is_physical => attack_modifiers.push(2048),
+        _ => {}
+    }
+
     let mut defense_modifiers = vec![];
     let def_has_ice = def_type1 == Type::Ice || def_type2 == Some(Type::Ice);
     let def_has_rock = def_type1 == Type::Rock || def_type2 == Some(Type::Rock);
@@ -247,14 +315,39 @@ pub fn resolve_damage_input(ctx: &ResolveContext) -> Option<DamageInput> {
     if weather_str == "sandstorm" && def_has_rock && !is_physical {
         defense_modifiers.push(6144);
     }
+    if def_item == "assaultvest" && !is_physical {
+        defense_modifiers.push(6144);
+    }
+
+    let mut final_modifiers = vec![];
+    if atk_item == "lifeorb" {
+        final_modifiers.push(5324);
+    }
+
+    let immune_override = match (move_type, def_ability) {
+        (Type::Ground, "levitate" | "eelevate" | "eartheater") => Some(true),
+        (Type::Fire, "flashfire" | "wellbakedbody") => Some(true),
+        (Type::Water, "waterabsorb" | "stormdrain" | "dryskin") => Some(true),
+        (Type::Electric, "voltabsorb" | "lightningrod" | "motordrive") => Some(true),
+        (Type::Grass, "sapsipper") => Some(true),
+        _ => None,
+    };
+
+    let move_range = move_data["range"].as_str().unwrap_or("");
+    let spread_modifier = if ctx.is_doubles && matches!(move_range, "all-opponents" | "all-pokemon")
+    {
+        3072
+    } else {
+        4096
+    };
 
     Some(DamageInput {
         level: 50,
         base_power,
-        bp_modifiers: vec![],
+        bp_modifiers,
         attack: attack_stat as u16,
         attack_boost: 0,
-        attack_modifiers: vec![],
+        attack_modifiers,
         defense: defense_stat as u16,
         defense_boost: 0,
         defense_modifiers,
@@ -264,20 +357,24 @@ pub fn resolve_damage_input(ctx: &ResolveContext) -> Option<DamageInput> {
         defender_type2: def_type2,
         defender_type3: None,
         effectiveness_override: None,
-        immune_override: None,
-        spread_modifier: 4096,
+        immune_override,
+        spread_modifier,
         parental_bond_modifier: 4096,
         weather_modifier,
         is_crit: ctx.is_crit,
         crit_modifier: 6144,
         stab_modifier,
         is_burned: false,
-        final_modifiers: vec![],
+        final_modifiers,
         protect_modifier: 4096,
         tinted_lens: false,
         neuroforce: false,
         solid_rock: false,
     })
+}
+
+fn normalize_slug(s: Option<&str>) -> String {
+    s.unwrap_or("").to_lowercase().replace(['-', ' '], "")
 }
 
 fn parse_type(s: &str) -> Type {
@@ -342,5 +439,86 @@ mod tests {
         assert_eq!(input.base_power, 90);
         let output = crate::calculate_input(&input);
         assert!(output.max > 0);
+    }
+
+    #[test]
+    fn test_reg_md_dragon_energy_and_items() {
+        let ctx = ResolveContext {
+            attacker: PokemonPanelState {
+                species: Some("regidrago".to_string()),
+                identifier: None,
+                move_id: Some("dragon-energy".to_string()),
+                ability: Some("dragons-maw".to_string()),
+                item: Some("choice-specs".to_string()),
+                evs: Some("C32+".to_string()),
+                hp_current: Some(100),
+                hp_max: Some(200),
+                stats: None,
+            },
+            defender: PokemonPanelState {
+                species: Some("heatran".to_string()),
+                identifier: None,
+                move_id: None,
+                ability: Some("flash-fire".to_string()),
+                item: Some("assault-vest".to_string()),
+                evs: Some("H32 D32".to_string()),
+                hp_current: None,
+                hp_max: None,
+                stats: None,
+            },
+            weather: None,
+            terrain: None,
+            is_doubles: true,
+            is_crit: false,
+        };
+
+        let input = resolve_damage_input(&ctx).expect("Failed to resolve Regidrago input");
+        assert_eq!(input.base_power, 75);
+        assert!(input.attack_modifiers.contains(&6144));
+        assert!(input.defense_modifiers.contains(&6144));
+        assert_eq!(input.spread_modifier, 3072);
+    }
+
+    #[test]
+    fn test_reg_md_flash_fire_and_mold_breaker() {
+        let base_ctx = ResolveContext {
+            attacker: PokemonPanelState {
+                species: Some("charizard".to_string()),
+                identifier: None,
+                move_id: Some("flamethrower".to_string()),
+                ability: Some("blaze".to_string()),
+                item: None,
+                evs: Some("C32+".to_string()),
+                hp_current: None,
+                hp_max: None,
+                stats: None,
+            },
+            defender: PokemonPanelState {
+                species: Some("heatran".to_string()),
+                identifier: None,
+                move_id: None,
+                ability: Some("flash-fire".to_string()),
+                item: None,
+                evs: Some("H32 D32".to_string()),
+                hp_current: None,
+                hp_max: None,
+                stats: None,
+            },
+            weather: None,
+            terrain: None,
+            is_doubles: true,
+            is_crit: false,
+        };
+
+        let blocked = resolve_damage_input(&base_ctx).expect("Failed to resolve Flash Fire check");
+        assert_eq!(blocked.immune_override, Some(true));
+
+        let mut mold_ctx = base_ctx;
+        mold_ctx.attacker.species = Some("emboar-mega".to_string());
+        mold_ctx.attacker.move_id = Some("flare-blitz".to_string());
+        mold_ctx.attacker.ability = Some("mold-breaker".to_string());
+        let bypassed =
+            resolve_damage_input(&mold_ctx).expect("Failed to resolve Mold Breaker check");
+        assert_eq!(bypassed.immune_override, None);
     }
 }

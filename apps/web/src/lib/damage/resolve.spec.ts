@@ -856,4 +856,280 @@ describe("resolveDamageInput", () => {
       expect(grounded).toBe(false);
     });
   });
+
+  describe("Commander Dondozo (Champions spread mechanics)", () => {
+    it("deals spread damage (0.75x) to non-merged Dondozo with all-opponents moves in doubles", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: { ...defaultPanel, identifier: "charizard", ability: "blaze", move: "heat-wave" },
+        defender: { ...defaultPanel, identifier: "dondozo", ability: "unaware", conditions: {} },
+        isDoubles: true,
+      });
+      expect(res?.spreadModifier).toBe(M.SPREAD);
+    });
+
+    it("deals single-target damage (1.0x) to Commander-merged Dondozo with all-opponents moves in doubles", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: { ...defaultPanel, identifier: "charizard", ability: "blaze", move: "heat-wave" },
+        defender: {
+          ...defaultPanel,
+          identifier: "dondozo",
+          ability: "unaware",
+          conditions: { commander: true },
+        },
+        isDoubles: true,
+      });
+      expect(res?.spreadModifier).toBe(M.NEUTRAL);
+    });
+
+    it("keeps spread damage (0.75x) for all-pokemon moves (e.g. Earthquake) against Commander-merged Dondozo", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "garchomp",
+          ability: "rough-skin",
+          move: "earthquake",
+        },
+        defender: {
+          ...defaultPanel,
+          identifier: "dondozo",
+          ability: "unaware",
+          conditions: { commander: true },
+        },
+        isDoubles: true,
+      });
+      expect(res?.spreadModifier).toBe(M.SPREAD);
+    });
+
+    it("ignores stale commander condition when defender is not Dondozo", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: { ...defaultPanel, identifier: "charizard", ability: "blaze", move: "heat-wave" },
+        defender: {
+          ...defaultPanel,
+          identifier: "venusaur",
+          ability: "overgrow",
+          conditions: { commander: true },
+        },
+        isDoubles: true,
+      });
+      expect(res?.spreadModifier).toBe(M.SPREAD);
+    });
+  });
+
+  describe("Regulation M-D mechanics", () => {
+    it("computes Dragon Energy BP from attacker HP% and applies Dragon's Maw (1.5x)", () => {
+      const fullHp = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "regidrago",
+          ability: "dragons-maw",
+          move: "dragon-energy",
+          hpPercent: 100,
+        },
+        defender: { ...defaultPanel, identifier: "dondozo", ability: "unaware" },
+      });
+      expect(fullHp?.basePower).toBe(150);
+      expect(fullHp?.attackModifiers).toContain(6144);
+
+      const halfHp = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "regidrago",
+          ability: "dragons-maw",
+          move: "dragon-energy",
+          hpPercent: 50,
+        },
+        defender: { ...defaultPanel, identifier: "dondozo", ability: "unaware" },
+      });
+      expect(halfHp?.basePower).toBe(75);
+    });
+
+    it("computes Eruption BP from attacker HP% (not faintedAllies)", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "typhlosion",
+          ability: "flash-fire",
+          move: "eruption",
+          hpPercent: 100,
+        },
+      });
+      expect(res?.basePower).toBe(150);
+    });
+
+    it("applies Crush Grip variable BP, Slow Start physical Attack penalty, and Speed halving", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "regigigas",
+          ability: "slow-start",
+          move: "crush-grip",
+        },
+        defender: { ...defaultPanel, identifier: "dondozo", ability: "unaware", hpPercent: 100 },
+      });
+      expect(res?.basePower).toBe(120);
+      expect(res?.attackModifiers).toContain(2048);
+      expect(effectiveSpeed(120, 0, null, "slow-start", "none", "none", {})).toBe(60);
+    });
+
+    it("applies Transistor (~1.3x) on Electric moves for Regieleki", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "regieleki",
+          ability: "transistor",
+          move: "thunder-cage",
+        },
+      });
+      expect(res?.attackModifiers).toContain(5324);
+    });
+
+    it("applies Adaptability (2.0x STAB) for Porygon-Z", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "porygon-z",
+          ability: "adaptability",
+          move: "tri-attack",
+        },
+      });
+      expect(res?.stabModifier).toBe(M.STAB_ADAPTABILITY);
+    });
+
+    it("ignores defender screens with Infiltrator", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        screens: { reflect: false, lightScreen: true, auroraVeil: false },
+        attacker: {
+          ...defaultPanel,
+          identifier: "seviper",
+          ability: "infiltrator",
+          move: "sludge-bomb",
+        },
+      });
+      expect(res?.finalModifiers ?? []).not.toContain(M.SCREEN_DOUBLES);
+    });
+
+    it("applies Unaware symmetrically and allows Mold Breaker to bypass defender Unaware", () => {
+      const defUnaware = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "porygon-z",
+          ability: "adaptability",
+          move: "tri-attack",
+          boosts: { spa: 2 },
+        },
+        defender: { ...defaultPanel, identifier: "dondozo", ability: "unaware" },
+      });
+      expect(defUnaware?.attackBoost).toBe(0);
+
+      const moldBypass = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "excadrill",
+          ability: "mold-breaker",
+          move: "iron-head",
+          boosts: { atk: 2 },
+        },
+        defender: { ...defaultPanel, identifier: "dondozo", ability: "unaware" },
+      });
+      expect(moldBypass?.attackBoost).toBe(2);
+
+      const atkUnaware = resolveDamageInput({
+        ...defaultContext,
+        attacker: { ...defaultPanel, identifier: "dondozo", ability: "unaware", move: "order-up" },
+        defender: {
+          ...defaultPanel,
+          identifier: "dondozo",
+          ability: "oblivious",
+          boosts: { def: 2 },
+        },
+      });
+      expect(atkUnaware?.defenseBoost).toBe(0);
+    });
+
+    it("supports persisted Flash Fire boost after Mega Evolution and defender Flash Fire immunity", () => {
+      const megaHeatran = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "heatran-mega",
+          ability: "water-compaction",
+          move: "magma-storm",
+          conditions: { flashFire: true },
+        },
+      });
+      expect(megaHeatran?.attackModifiers).toContain(6144);
+
+      const immuneHeatran = resolveDamageInput({
+        ...defaultContext,
+        attacker: { ...defaultPanel, identifier: "charizard", ability: "blaze", move: "flamethrower" },
+        defender: { ...defaultPanel, identifier: "heatran", ability: "flash-fire" },
+      });
+      expect(immuneHeatran?.immuneOverride).toBe(true);
+
+      const moldHeatran = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "emboar-mega",
+          ability: "mold-breaker",
+          move: "flare-blitz",
+        },
+        defender: { ...defaultPanel, identifier: "heatran", ability: "flash-fire" },
+      });
+      expect(moldHeatran?.immuneOverride).toBeUndefined();
+    });
+
+    it("applies Toxic Boost (1.5x) for poisoned Zangoose", () => {
+      const res = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "zangoose",
+          ability: "toxic-boost",
+          move: "facade",
+          conditions: { poison: true },
+        },
+      });
+      expect(res?.bpModifiers).toContain(6144);
+    });
+
+    it("applies individual type-enhancing items loaded from Box only on matching move types", () => {
+      const matching = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "charizard",
+          ability: "blaze",
+          item: "charcoal",
+          move: "flamethrower",
+        },
+      });
+      expect(matching?.bpModifiers).toContain(M.TYPE_ITEM);
+
+      const nonMatching = resolveDamageInput({
+        ...defaultContext,
+        attacker: {
+          ...defaultPanel,
+          identifier: "charizard",
+          ability: "blaze",
+          item: "charcoal",
+          move: "air-slash",
+        },
+      });
+      expect(nonMatching?.bpModifiers ?? []).not.toContain(M.TYPE_ITEM);
+    });
+  });
 });

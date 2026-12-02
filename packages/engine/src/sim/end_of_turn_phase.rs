@@ -1204,7 +1204,26 @@ impl EndOfTurnPhase {
             }
         }
 
-        // d. くっつきバリ / どくどくだま / かえんだま（※Pokémon Champions環境に非存在のため実装不要）
+        // d. どくどくだま / かえんだま (Toxic Orb / Flame Orb)
+        {
+            let ordered = Self::get_speed_ordered_active_pokemon(battle);
+            for ident in ordered {
+                let orb_status = battle.get_pokemon(ident).and_then(|p| {
+                    if p.hp.into_inner() > 0 && p.status.is_none() {
+                        match p.item {
+                            Some(ItemId::ToxicOrb) => Some(Status::Toxic),
+                            Some(ItemId::FlameOrb) => Some(Status::Burn),
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    }
+                });
+                if let Some(status) = orb_status {
+                    battle.section_apply_status(ident, status, None);
+                }
+            }
+        }
 
         // e. ものひろい / しゅうかく (Pickup / Harvest)
         {

@@ -611,6 +611,19 @@ Adamant Nature
 "
 `;
 
+exports[`exportSet for All Pokémon > exportSet( cobalion ) 1`] = `
+"Cobalion  
+Ability: Justified  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Body Slam  
+- Facade  
+
+"
+`;
+
 exports[`exportSet for All Pokémon > exportSet( cofagrigus ) 1`] = `
 "Cofagrigus  
 Ability: Mummy  
@@ -659,6 +672,19 @@ Adamant Nature
 - Avalanche  
 - Blizzard  
 - Body Press  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( cryogonal ) 1`] = `
+"Cryogonal  
+Ability: Levitate  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Explosion  
+- Self Destruct  
+- Giga Impact  
+- Body Slam  
 
 "
 `;
@@ -721,6 +747,19 @@ Ability: Limber
 EVs: 32 HP / 32 Atk / 2 Spe  
 Adamant Nature  
 - Transform  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( dondozo ) 1`] = `
+"Dondozo  
+Ability: Unaware  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Thrash  
+- Body Slam  
 
 "
 `;
@@ -920,6 +959,19 @@ Adamant Nature
 "
 `;
 
+exports[`exportSet for All Pokémon > exportSet( flamigo ) 1`] = `
+"Flamigo  
+Ability: Scrappy  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Mega Kick  
+- Facade  
+- Feint  
+
+"
+`;
+
 exports[`exportSet for All Pokémon > exportSet( flapple ) 1`] = `
 "Flapple  
 Ability: Ripen  
@@ -981,6 +1033,19 @@ Adamant Nature
 - Baton Pass  
 - Calm Mind  
 - Charm  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( flygon ) 1`] = `
+"Flygon  
+Ability: Levitate  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Mega Kick  
+- Body Slam  
 
 "
 `;
@@ -1310,6 +1375,19 @@ Adamant Nature
 "
 `;
 
+exports[`exportSet for All Pokémon > exportSet( grafaiai ) 1`] = `
+"Grafaiai  
+Ability: Unburden  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Slash  
+- Facade  
+
+"
+`;
+
 exports[`exportSet for All Pokémon > exportSet( grapploct ) 1`] = `
 "Grapploct  
 Ability: Limber  
@@ -1336,6 +1414,19 @@ Adamant Nature
 "
 `;
 
+exports[`exportSet for All Pokémon > exportSet( greninja-battle-bond ) 1`] = `
+"Greninja Battle Bond  
+Ability: Battle Bond  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Acrobatics  
+- Aerial Ace  
+- Blizzard  
+- Bounce  
+
+"
+`;
+
 exports[`exportSet for All Pokémon > exportSet( grimmsnarl ) 1`] = `
 "Grimmsnarl  
 Ability: Prankster  
@@ -1345,6 +1436,19 @@ Adamant Nature
 - Bite  
 - Body Press  
 - Body Slam  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( grumpig ) 1`] = `
+"Grumpig  
+Ability: Thick Fat  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Body Slam  
+- Facade  
 
 "
 `;
@@ -1384,6 +1488,19 @@ Adamant Nature
 - Aerial Ace  
 - Agility  
 - Air Slash  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( heatran ) 1`] = `
+"Heatran  
+Ability: Flash Fire  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Self Destruct  
+- Giga Impact  
+- Body Slam  
+- Facade  
 
 "
 `;
@@ -1661,6 +1778,19 @@ Adamant Nature
 "
 `;
 
+exports[`exportSet for All Pokémon > exportSet( kecleon ) 1`] = `
+"Kecleon  
+Ability: Color Change  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Mega Kick  
+- Body Slam  
+- Slash  
+- Facade  
+
+"
+`;
+
 exports[`exportSet for All Pokémon > exportSet( kingambit ) 1`] = `
 "Kingambit  
 Ability: Defiant  
@@ -1722,6 +1852,32 @@ Adamant Nature
 - Aqua Tail  
 - Assurance  
 - Beat Up  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( latias ) 1`] = `
+"Latias  
+Ability: Levitate  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Body Slam  
+- Facade  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( latios ) 1`] = `
+"Latios  
+Ability: Levitate  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Body Slam  
+- Facade  
 
 "
 `;
@@ -2311,6 +2467,19 @@ Adamant Nature
 "
 `;
 
+exports[`exportSet for All Pokémon > exportSet( porygon-z ) 1`] = `
+"Porygon Z  
+Ability: Adaptability  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Self Destruct  
+- Giga Impact  
+- Double Edge  
+- Facade  
+
+"
+`;
+
 exports[`exportSet for All Pokémon > exportSet( primarina ) 1`] = `
 "Primarina  
 Ability: Torrent  
@@ -2385,6 +2554,84 @@ Adamant Nature
 - Assurance  
 - Attract  
 - Avalanche  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( regice ) 1`] = `
+"Regice  
+Ability: Clear Body  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Explosion  
+- Self Destruct  
+- Giga Impact  
+- Mega Kick  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( regidrago ) 1`] = `
+"Regidrago  
+Ability: Dragons Maw  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Explosion  
+- Self Destruct  
+- Giga Impact  
+- Thrash  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( regieleki ) 1`] = `
+"Regieleki  
+Ability: Transistor  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Explosion  
+- Self Destruct  
+- Giga Impact  
+- Thrash  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( regigigas ) 1`] = `
+"Regigigas  
+Ability: Slow Start  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Crush Grip  
+- Double Edge  
+- Mega Kick  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( regirock ) 1`] = `
+"Regirock  
+Ability: Clear Body  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Explosion  
+- Self Destruct  
+- Giga Impact  
+- Double Edge  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( registeel ) 1`] = `
+"Registeel  
+Ability: Clear Body  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Explosion  
+- Self Destruct  
+- Giga Impact  
+- Double Edge  
 
 "
 `;
@@ -2671,6 +2918,19 @@ Adamant Nature
 - Attract  
 - Body Slam  
 - Breaking Swipe  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( seviper ) 1`] = `
+"Seviper  
+Ability: Shed Skin  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Body Slam  
+- Facade  
 
 "
 `;
@@ -3013,6 +3273,45 @@ Adamant Nature
 "
 `;
 
+exports[`exportSet for All Pokémon > exportSet( tatsugiri-curly ) 1`] = `
+"Tatsugiri Curly  
+Ability: Commander  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Facade  
+- Rapid Spin  
+- Hyper Beam  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( tatsugiri-droopy ) 1`] = `
+"Tatsugiri Droopy  
+Ability: Commander  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Facade  
+- Rapid Spin  
+- Hyper Beam  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( tatsugiri-stretchy ) 1`] = `
+"Tatsugiri Stretchy  
+Ability: Commander  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Facade  
+- Rapid Spin  
+- Hyper Beam  
+
+"
+`;
+
 exports[`exportSet for All Pokémon > exportSet( tauros ) 1`] = `
 "Tauros  
 Ability: Intimidate  
@@ -3061,6 +3360,19 @@ Adamant Nature
 - Body Press  
 - Body Slam  
 - Bulk Up  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( terrakion ) 1`] = `
+"Terrakion  
+Ability: Justified  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Body Slam  
+- Facade  
 
 "
 `;
@@ -3325,6 +3637,19 @@ Adamant Nature
 "
 `;
 
+exports[`exportSet for All Pokémon > exportSet( virizion ) 1`] = `
+"Virizion  
+Ability: Justified  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Body Slam  
+- Facade  
+
+"
+`;
+
 exports[`exportSet for All Pokémon > exportSet( vivillon ) 1`] = `
 "Vivillon  
 Ability: Shield Dust  
@@ -3412,6 +3737,19 @@ Adamant Nature
 - Bite  
 - Body Slam  
 - Bulldoze  
+
+"
+`;
+
+exports[`exportSet for All Pokémon > exportSet( zangoose ) 1`] = `
+"Zangoose  
+Ability: Immunity  
+EVs: 32 HP / 32 Atk / 2 Spe  
+Adamant Nature  
+- Giga Impact  
+- Double Edge  
+- Body Slam  
+- Slash  
 
 "
 `;

@@ -231,8 +231,31 @@ pub fn apply_stat_change(
                 .build(),
         ));
 
-        // Opportunist check: when opponent gets a stat boost
-        if actual_change > 0 && source_effect != Some("opportunist") {
+        // Adrenaline Orb check: when targeted by Intimidate
+        if source_effect == Some("intimidate")
+            && stat == Stat::Atk
+            && amount < 0
+            && battle.get_pokemon(target_ident).is_some_and(|p| {
+                p.hp > 0
+                    && p.item == Some(pkmn_meta::types::ItemId::AdrenalineOrb)
+                    && p.boosts.spe.into_inner() < 6
+            })
+        {
+            battle.section_consume_item(target_ident);
+            battle.apply_stat_change(
+                target_player,
+                target_slot,
+                vec![(Stat::Spe, 1)],
+                target_player,
+                Some("adrenalineorb"),
+            );
+        }
+
+        // Opportunist / Mirror Herb check: when opponent gets a stat boost
+        if actual_change > 0
+            && source_effect != Some("opportunist")
+            && source_effect != Some("mirrorherb")
+        {
             let opp_player = if target_player == 1 { 2 } else { 1 };
             let opp_actives = if opp_player == 1 {
                 battle
@@ -240,7 +263,7 @@ pub fn apply_stat_change(
                     .active
                     .iter()
                     .enumerate()
-                    .map(|(idx, p)| (idx, p.hp > 0, p.ability.clone()))
+                    .map(|(idx, p)| (idx, p.hp > 0, p.ability.clone(), p.item))
                     .collect::<Vec<_>>()
             } else {
                 battle
@@ -248,17 +271,34 @@ pub fn apply_stat_change(
                     .active
                     .iter()
                     .enumerate()
-                    .map(|(idx, p)| (idx, p.hp > 0, p.ability.clone()))
+                    .map(|(idx, p)| (idx, p.hp > 0, p.ability.clone(), p.item))
                     .collect::<Vec<_>>()
             };
-            for (idx, alive, ability) in opp_actives {
-                if alive && ability.as_ref().map(|a| a.as_str()) == Some("opportunist") {
+            for (idx, alive, ability, item) in opp_actives {
+                if !alive {
+                    continue;
+                }
+                if ability.as_ref().map(|a| a.as_str()) == Some("opportunist") {
                     battle.apply_stat_change(
                         opp_player,
                         idx,
                         vec![(stat, actual_change)],
                         opp_player,
                         Some("opportunist"),
+                    );
+                }
+                if item == Some(pkmn_meta::types::ItemId::MirrorHerb) {
+                    let opp_ident = PokemonIdent {
+                        player: opp_player,
+                        slot: idx,
+                    };
+                    battle.section_consume_item(opp_ident);
+                    battle.apply_stat_change(
+                        opp_player,
+                        idx,
+                        vec![(stat, actual_change)],
+                        opp_player,
+                        Some("mirrorherb"),
                     );
                 }
             }

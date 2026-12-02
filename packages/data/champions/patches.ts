@@ -1,6 +1,6 @@
 import pokemonData from "./pokemon.json" with { type: "json" };
 import patchesData from "./patches.json" with { type: "json" };
-import { REG_M_A, REG_M_B, REG_M_C, Regulation } from "./regulations";
+import { REG_M_A, REG_M_B, REG_M_C, REG_M_D, REGULATIONS, Regulation } from "./regulations";
 
 export interface PokemonPatch {
   slug?: string;
@@ -87,35 +87,57 @@ export function resolvePokemonInheritance(rawList: readonly RawPokemonEntry[]): 
 const resolvedBasePokemonData = resolvePokemonInheritance(pokemonData.data);
 
 /**
- * Applies regulation diff patches to the base pokemon data.
+ * Applies regulation diff patches cumulatively up to the specified regulation.
  */
 export function applyRegulationPatchToPokemonList(
   baseList: readonly ResolvedPokemon[],
   regulation?: Regulation,
 ): ResolvedPokemon[] {
-  if (!regulation || !patches[regulation]?.pokemon) {
+  if (!regulation) {
     return [...baseList];
   }
 
-  const regPatches = patches[regulation].pokemon!;
+  const targetIdx = REGULATIONS.indexOf(regulation);
+  if (targetIdx < 0) {
+    return [...baseList];
+  }
 
+  const applicableRegs = REGULATIONS.slice(0, targetIdx + 1).filter((r) =>
+    Boolean(patches[r]?.pokemon),
+  );
+  if (applicableRegs.length === 0) {
+    return [...baseList];
+  }
+
+  const explicitlyPatchedIds = new Set<string>();
   const patchedList = baseList.map((pokemon) => {
-    const patch = regPatches[String(pokemon.id)];
-    if (!patch) {
-      return pokemon;
-    }
+    const idKey = String(pokemon.id);
+    let moves: number[] | null = null;
 
-    let moves = [...pokemon.moves];
-    if (patch.remove_moves && patch.remove_moves.length > 0) {
-      const toRemove = new Set(patch.remove_moves);
-      moves = moves.filter((m) => !toRemove.has(m));
-    }
-    if (patch.add_moves && patch.add_moves.length > 0) {
-      for (const m of patch.add_moves) {
-        if (!moves.includes(m)) {
-          moves.push(m);
+    for (const reg of applicableRegs) {
+      const patch = patches[reg]?.pokemon?.[idKey];
+      if (!patch) {
+        continue;
+      }
+      explicitlyPatchedIds.add(idKey);
+      if (!moves) {
+        moves = [...pokemon.moves];
+      }
+      if (patch.remove_moves && patch.remove_moves.length > 0) {
+        const toRemove = new Set(patch.remove_moves);
+        moves = moves.filter((m) => !toRemove.has(m));
+      }
+      if (patch.add_moves && patch.add_moves.length > 0) {
+        for (const m of patch.add_moves) {
+          if (!moves.includes(m)) {
+            moves.push(m);
+          }
         }
       }
+    }
+
+    if (!moves) {
+      return pokemon;
     }
 
     return {
@@ -131,7 +153,7 @@ export function applyRegulationPatchToPokemonList(
 
   return patchedList.map((pokemon) => {
     if (pokemon.identifier.includes("-mega") && pokemon.species_id) {
-      if (!regPatches[String(pokemon.id)]) {
+      if (!explicitlyPatchedIds.has(String(pokemon.id))) {
         const base = byId.get(pokemon.species_id);
         if (base) {
           return {
@@ -193,7 +215,7 @@ export function isMoveAllowedForPokemon(
  */
 export function isPokemonAllowedInRegulation(
   pokemonId: number,
-  regulation: Regulation = "M-C",
+  regulation: Regulation = "M-D",
 ): boolean {
   switch (regulation) {
     case "M-A":
@@ -201,7 +223,9 @@ export function isPokemonAllowedInRegulation(
     case "M-B":
       return REG_M_B.includes(pokemonId);
     case "M-C":
-    default:
       return REG_M_C.includes(pokemonId);
+    case "M-D":
+    default:
+      return REG_M_D.includes(pokemonId);
   }
 }

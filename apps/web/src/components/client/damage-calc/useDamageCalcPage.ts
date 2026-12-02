@@ -65,8 +65,13 @@ export function useDamageCalcPage() {
   }>({ reflect: false, lightScreen: false, auroraVeil: false });
   const [isDoubles, setIsDoubles] = useState(true);
   const [isCritState, setIsCritState] = useState(false);
+  const ignoresDefenderAbility =
+    attacker.ability === "mold-breaker" ||
+    attacker.ability === "teravolt" ||
+    attacker.ability === "turboblaze";
   const critDisabledByAbility =
-    defender.ability === "shell-armor" || defender.ability === "battle-armor";
+    !ignoresDefenderAbility &&
+    (defender.ability === "shell-armor" || defender.ability === "battle-armor");
 
   const isAlwaysCrit = useMemo(() => {
     if (!attacker.move) return false;

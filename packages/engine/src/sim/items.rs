@@ -236,8 +236,40 @@ pub fn get_item(id: &str) -> Option<Condition> {
             name: "Aggronite".to_string(),
             ..Default::default()
         }),
+        "adrenalineorb" => Some(Condition {
+            name: "Adrenaline Orb".to_string(),
+            ..Default::default()
+        }),
         "airballoon" => Some(Condition {
             name: "Air Balloon".to_string(),
+            ..Default::default()
+        }),
+        "assaultvest" => Some(Condition {
+            name: "Assault Vest".to_string(),
+            ..Default::default()
+        }),
+        "choiceband" => Some(Condition {
+            name: "Choice Band".to_string(),
+            ..Default::default()
+        }),
+        "choicespecs" => Some(Condition {
+            name: "Choice Specs".to_string(),
+            ..Default::default()
+        }),
+        "flameorb" => Some(Condition {
+            name: "Flame Orb".to_string(),
+            ..Default::default()
+        }),
+        "mirrorherb" => Some(Condition {
+            name: "Mirror Herb".to_string(),
+            ..Default::default()
+        }),
+        "toxicorb" => Some(Condition {
+            name: "Toxic Orb".to_string(),
+            ..Default::default()
+        }),
+        "weaknesspolicy" => Some(Condition {
+            name: "Weakness Policy".to_string(),
             ..Default::default()
         }),
         "alakazite" => Some(Condition {
@@ -522,6 +554,10 @@ pub fn get_item(id: &str) -> Option<Condition> {
             name: "Heat Rock".to_string(),
             ..Default::default()
         }),
+        "heatranite" => Some(Condition {
+            name: "Heatranite".to_string(),
+            ..Default::default()
+        }),
         "heracronite" => Some(Condition {
             name: "Heracronite".to_string(),
             ..Default::default()
@@ -556,6 +592,14 @@ pub fn get_item(id: &str) -> Option<Condition> {
         }),
         "leek" => Some(Condition {
             name: "Leek".to_string(),
+            ..Default::default()
+        }),
+        "latiasite" => Some(Condition {
+            name: "Latiasite".to_string(),
+            ..Default::default()
+        }),
+        "latiosite" => Some(Condition {
+            name: "Latiosite".to_string(),
             ..Default::default()
         }),
         "leftovers" => Some(Condition {
@@ -854,6 +898,10 @@ pub fn get_item(id: &str) -> Option<Condition> {
         }),
         "tangaberry" => Some(Condition {
             name: "Tanga Berry".to_string(),
+            ..Default::default()
+        }),
+        "tatsugirinite" => Some(Condition {
+            name: "Tatsugirinite".to_string(),
             ..Default::default()
         }),
         "terrainextender" => Some(Condition {
