@@ -268,6 +268,14 @@ impl<'a> DamageEvaluator<'a> {
             let hp = attacker.hp.into_inner();
             let maxhp = attacker.maxhp.into_inner();
             base_power = std::cmp::max(1, 150 * hp / maxhp) as u32;
+        } else if move_id == "crushgrip" {
+            let hp = defender.hp.into_inner();
+            let maxhp = defender.maxhp.into_inner();
+            base_power = if maxhp > 0 {
+                std::cmp::max(1, 120 * hp / maxhp) as u32
+            } else {
+                1
+            };
         } else if move_id == "flail" || move_id == "reversal" {
             let p = (48 * attacker.hp.into_inner()) / attacker.maxhp.into_inner();
             base_power = if p <= 1 {
@@ -869,18 +877,19 @@ impl<'a> DamageEvaluator<'a> {
             }
             if let Some((boost_type, boost_mult)) = meta.attack_type_boost()
                 && move_type == *boost_type
+                && attacker.ability.as_ref().map(|x| x.as_str()) != Some("flashfire")
             {
-                // TODO: Properly implement Flash Fire volatile status.
-                let is_flash_fire =
-                    attacker.ability.as_ref().map(|x| x.as_str()) == Some("flashfire");
-                let is_activated = attacker
-                    .volatile_status
-                    .contains(&VolatileStatus::Flashfire);
-
-                if !is_flash_fire || is_activated {
-                    input.weather_modifier = (input.weather_modifier as f32 * boost_mult) as u16;
-                }
+                input.weather_modifier = (input.weather_modifier as f32 * boost_mult) as u16;
             }
+        }
+        // Flash Fire ("ほのお威力アップ" state): applies 1.5x Fire boost whenever the volatile
+        // status is active, independent of current ability (persists through Mega Evolution).
+        if move_type == Type::Fire
+            && attacker
+                .volatile_status
+                .contains(&VolatileStatus::Flashfire)
+        {
+            input.weather_modifier = (input.weather_modifier as f32 * 1.5) as u16;
         }
         let attacker_ability = attacker.ability.as_ref().map(|a| a.as_ref()).unwrap_or("");
         let mold_breaker = attacker_ability == "moldbreaker"
@@ -911,6 +920,10 @@ impl<'a> DamageEvaluator<'a> {
                     input.immune_override = Some(true);
                 }
             }
+        }
+
+        if defender.item == Some(ItemId::AssaultVest) && !is_physical {
+            input.defense_modifiers.push(damage_calc::MOD_1_5);
         }
 
         if defender.item == Some(ItemId::AirBalloon)
@@ -1588,6 +1601,14 @@ impl<'a> DamageEvaluator<'a> {
             let hp = attacker.hp.into_inner();
             let maxhp = attacker.maxhp.into_inner();
             base_power = std::cmp::max(1, 150 * hp / maxhp) as u32;
+        } else if move_id == "crushgrip" {
+            let hp = defender.hp.into_inner();
+            let maxhp = defender.maxhp.into_inner();
+            base_power = if maxhp > 0 {
+                std::cmp::max(1, 120 * hp / maxhp) as u32
+            } else {
+                1
+            };
         }
 
         let attack = if is_physical {

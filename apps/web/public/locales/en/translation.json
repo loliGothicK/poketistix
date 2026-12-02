@@ -522,6 +522,9 @@
     "powerTrick": "Power Trick",
     "protect": "Protect",
     "tarShot": "Tar Shot",
+    "poison": "Poison",
+    "flashFire": "Flash Fire (Boosted)",
+    "commander": "Commander (Merged)",
     "calculate": "Calculate",
     "fieldTab": "Field",
     "loadFromBox": "Load from Box",
@@ -1582,6 +1585,54 @@
     "garchompite-z": {
       "name": "Garchompite Z",
       "effect": "A held item that allows Garchomp to Mega Evolve into Mega Garchomp Z."
+    },
+    "choice-band": {
+      "name": "Choice Band",
+      "effect": "Boosts the holder's Attack stat by 50%. However, once the holder uses a move, it becomes unable to use any other move but that once until it switches out of battle."
+    },
+    "toxic-orb": {
+      "name": "Toxic Orb",
+      "effect": "Badly poisns the holder at the end of the turn."
+    },
+    "flame-orb": {
+      "name": "Flame Orb",
+      "effect": "Burns the holder at the end of the turn."
+    },
+    "choice-specs": {
+      "name": "Choice Specs",
+      "effect": "Boosts the holder's Sp.Atk stat by 50%. However, once the holder uses a move, it becomes unable to use any other move but that once until it switches out of battle."
+    },
+    "weakness-policy": {
+      "name": "Weakness Policy",
+      "effect": "Boosts the holder's Attack and Sp.Atk stats by 2 stages when the holder is hit with a supereffective move. Disappears for the duration of the battle after a single use."
+    },
+    "assault-vest": {
+      "name": "Assault Vest",
+      "effect": "Boosts the holder's Sp.Def stat by 50%. However, the holder also becomes unable to use status moves."
+    },
+    "adrenaline-orb": {
+      "name": "Adrenaline Orb",
+      "effect": "Boosts the holder's Speed stat by 1 stage when the holder is on receiving end of Intimidate. Disappears for the duration of the battle after a single use."
+    },
+    "mirror-herb": {
+      "name": "Mirror Herb",
+      "effect": "When an opponent's stats are boosted, this item allows the holder to its own stats in the exact same way. Disappears for the duration of the battle after a single use."
+    },
+    "latiasite": {
+      "name": "Latiasite",
+      "effect": "A held item that allows Latias to Mega Evolve."
+    },
+    "latiosite": {
+      "name": "Latiosite",
+      "effect": "A held item that allows Latios to Mega Evolve."
+    },
+    "heatranite": {
+      "name": "Heatranite",
+      "effect": "A held item that allows Heatran to Mega Evolve."
+    },
+    "tatsugirinite": {
+      "name": "Tatsugirinite",
+      "effect": "A held item that allows Tatsugiri to Mega Evolve."
     }
   },
   "merge": {
@@ -3798,6 +3849,46 @@
     "double-shock": {
       "name": "Double Shock",
       "effect": "The user loses the Electric type. This move fails unless it is used by an Electric type"
+    },
+    "conversion": {
+      "name": "Conversion",
+      "effect": "The user becomes the same type as the move at the top of the list of moves it knows."
+    },
+    "conversion-2": {
+      "name": "Conversion 2",
+      "effect": "Changes the user's type so that the type of moves lst used by the target will either be not very effective or have no effect on the user."
+    },
+    "luster-purge": {
+      "name": "Luster Purge",
+      "effect": "Has a 50% chance of lowering the target's Sp.Def stat by 1 stage."
+    },
+    "mist-ball": {
+      "name": "Mist Ball",
+      "effect": "Has a 50% chance of lowering the target's Sp.Atk stat by 1 stage."
+    },
+    "crush-grip": {
+      "name": "Crush Grip",
+      "effect": "The more HP the target has left, the greater this move's power (ranging between 1 and 120)."
+    },
+    "magma-storm": {
+      "name": "Magma Storm",
+      "effect": "Gives the target the Bound status."
+    },
+    "thunder-cage": {
+      "name": "Thunder Cage",
+      "effect": "Gives the target the Bound status."
+    },
+    "dragon-energy": {
+      "name": "Dragon Energy",
+      "effect": "The less HP the user has left, the lower this move's power (ranging between 1 and 150)."
+    },
+    "order-up": {
+      "name": "Order Up",
+      "effect": "Boosts the user's Attack, Defense, or Speed stat by 1 stage. Which stat is boosted depends on the form of the Tatsugiri in the user's mouth."
+    },
+    "doodle": {
+      "name": "Doodle",
+      "effect": "The Abilities of the user and its ally become the same as the target's"
     }
   },
   "pokemon": {
@@ -5023,6 +5114,104 @@
     "baxcalibur-mega": {
       "name": "Baxcalibur",
       "formName": "Mega"
+    },
+    "grumpig": {
+      "name": "Grumpig"
+    },
+    "flygon": {
+      "name": "Flygon"
+    },
+    "zangoose": {
+      "name": "Zangoose"
+    },
+    "seviper": {
+      "name": "Seviper"
+    },
+    "kecleon": {
+      "name": "Kecleon"
+    },
+    "regirock": {
+      "name": "Regirock"
+    },
+    "regice": {
+      "name": "Regice"
+    },
+    "registeel": {
+      "name": "Registeel"
+    },
+    "latias": {
+      "name": "Latias"
+    },
+    "latias-mega": {
+      "name": "Latias",
+      "formName": "Mega"
+    },
+    "latios": {
+      "name": "Latios"
+    },
+    "latios-mega": {
+      "name": "Latios",
+      "formName": "Mega"
+    },
+    "porygon-z": {
+      "name": "Porygon Z"
+    },
+    "heatran": {
+      "name": "Heatran"
+    },
+    "heatran-mega": {
+      "name": "Heatran",
+      "formName": "Mega"
+    },
+    "regigigas": {
+      "name": "Regigigas"
+    },
+    "cryogonal": {
+      "name": "Cryogonal"
+    },
+    "cobalion": {
+      "name": "Cobalion"
+    },
+    "terrakion": {
+      "name": "Terrakion"
+    },
+    "virizion": {
+      "name": "Virizion"
+    },
+    "regieleki": {
+      "name": "Regieleki"
+    },
+    "regidrago": {
+      "name": "Regidrago"
+    },
+    "grafaiai": {
+      "name": "Grafaiai"
+    },
+    "flamigo": {
+      "name": "Flamigo"
+    },
+    "dondozo": {
+      "name": "Dondozo"
+    },
+    "tatsugiri-curly": {
+      "name": "Tatsugiri",
+      "formName": "Curly Form"
+    },
+    "tatsugiri-droopy": {
+      "name": "Tatsugiri",
+      "formName": "Droopy Form"
+    },
+    "tatsugiri-stretchy": {
+      "name": "Tatsugiri",
+      "formName": "Stretchy Form"
+    },
+    "tatsugiri-mega": {
+      "name": "Tatsugiri",
+      "formName": "Mega"
+    },
+    "greninja-battle-bond": {
+      "name": "Greninja",
+      "formName": "Battle Bond"
     }
   },
   "abilities": {
@@ -5086,7 +5275,8 @@
       "effect": "The Pokémon's insomnia prevents it from falling asleep."
     },
     "color-change": {
-      "name": "Color Change"
+      "name": "Color Change",
+      "effect": "The Pokémon becomes the same type as the move that it took damage from."
     },
     "immunity": {
       "name": "Immunity",
@@ -5094,7 +5284,7 @@
     },
     "flash-fire": {
       "name": "Flash Fire",
-      "effect": "If hit by a Fire-type move"
+      "effect": "Fire-type moves do not work on the Pokémon. Instead, they give the Pokémon the Fire Boost status."
     },
     "shield-dust": {
       "name": "Shield Dust",
@@ -5183,7 +5373,8 @@
       "effect": "The Pokémon’s hot magma coating prevents it from being frozen."
     },
     "water-veil": {
-      "name": "Water Veil"
+      "name": "Water Veil",
+      "effect": "The Pokémon cannot be burned."
     },
     "magnet-pull": {
       "name": "Magnet Pull"
@@ -5365,7 +5556,8 @@
       "effect": "Restores the Pokémon's HP in rain or when it is hit by Water-type moves. Reduces HP in harsh sunlight"
     },
     "download": {
-      "name": "Download"
+      "name": "Download",
+      "effect": "Boosts the Pokémon's Sp.Atk stat by 1 stage if opponent's Defense stats are higher than their Sp.Def stats. Boosts the Pokémon Attack stat by 1 stage if opponent's Sp.Def stats are higher than their Defense stats."
     },
     "iron-fist": {
       "name": "Iron Fist",
@@ -5458,14 +5650,16 @@
       "effect": "Reduces the power of supereffective attacks that hit the Pokémon."
     },
     "slow-start": {
-      "name": "Slow Start"
+      "name": "Slow Start",
+      "effect": "Halves the Pokémon Attack and Speed stats for 5 turns when the Pokémon enters a battle."
     },
     "scrappy": {
       "name": "Scrappy",
       "effect": "The Pokémon can hit Ghost-type Pokémon with Normal- and Fighting-type moves. It is also unaffected by Intimidate."
     },
     "storm-drain": {
-      "name": "Storm Drain"
+      "name": "Storm Drain",
+      "effect": "The Pokémon draws in all Water-type moves. These moves do not work on the Pokémon. Instead, they boost its Sp.Atak stat by 1 stage."
     },
     "ice-body": {
       "name": "Ice Body",
@@ -5551,7 +5745,8 @@
       "effect": "Reduces damage afflicted to the Pokémon by 50% if at maximum HP"
     },
     "toxic-boost": {
-      "name": "Toxic Boost"
+      "name": "Toxic Boost",
+      "effect": "Doubles the power of the Pokémon's physical moves if the Pokémon  is poisoned or badly poisoned."
     },
     "flare-boost": {
       "name": "Flare Boost"
@@ -5769,7 +5964,8 @@
       "effect": "The Pokémon switches out of battle when its HP drops to 1/2 or less of its max."
     },
     "water-compaction": {
-      "name": "Water Compaction"
+      "name": "Water Compaction",
+      "effect": "When the Pokémon takes damage from a Water-type move, its Defense stat is boosted by 2 stages."
     },
     "merciless": {
       "name": "Merciless",
@@ -5823,7 +6019,8 @@
       "effect": "Once per battle"
     },
     "battle-bond": {
-      "name": "Battle Bond"
+      "name": "Battle Bond",
+      "effect": "When the Pokémon knocks out a target with an attack, its Attack, Sp.Atk, and Speed stats are boosted by 1 stage. This Ability is triggered only once per battle."
     },
     "power-construct": {
       "name": "Power Construct"
@@ -5930,7 +6127,7 @@
     },
     "stalwart": {
       "name": "Stalwart",
-      "effect": "Ignores the effects of opposing Pokémon's Abilities and moves that draw in moves."
+      "effect": "Ignores the effects of opposing Pokémon's Abilities and moves that draw in moves. When using its moves, the Pokémon ignores the effects of target's substitutes."
     },
     "steam-engine": {
       "name": "Steam Engine"
@@ -6001,10 +6198,12 @@
       "effect": "When the Pokémon enters a battle"
     },
     "transistor": {
-      "name": "Transistor"
+      "name": "Transistor",
+      "effect": "Boosts the power of the Pokémon's Electric-type moves by 30%."
     },
     "dragons-maw": {
-      "name": "Dragon’s Maw"
+      "name": "Dragon’s Maw",
+      "effect": "Boosts the power of the Pokémon's Dragon-type moves by 50%."
     },
     "chilling-neigh": {
       "name": "Chilling Neigh"
@@ -6057,7 +6256,8 @@
       "effect": "The Pokémon transforms into its Hero Form when it switches out."
     },
     "commander": {
-      "name": "Commander"
+      "name": "Commander",
+      "effect": "When the Pokémon enters a battle, it goes inside the mouth of an ally Dondozo if one is on the field. The Dondozo's Attack, Defense, Sp.Atk, Sp.Def, and Speed stats are boosted by 2 stages."
     },
     "electromorphosis": {
       "name": "Electromorphosis",
@@ -6108,7 +6308,8 @@
       "effect": "When the Pokémon enters a battle"
     },
     "costar": {
-      "name": "Costar"
+      "name": "Costar",
+      "effect": "When the Pokémon enters a battle, it copies an ally's stat changes."
     },
     "toxic-debris": {
       "name": "Toxic Debris",
@@ -6181,6 +6382,10 @@
     "aura-guard": {
       "name": "Aura Guard",
       "effect": "Halves the damage the Pokémon takes from contact moves."
+    },
+    "special-order": {
+      "name": "Special Order",
+      "effect": "When the Pokémon enters a battle, its Sp.Atk stat is boosted by 1 stage."
     }
   },
   "range": {

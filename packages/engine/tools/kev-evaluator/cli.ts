@@ -134,10 +134,8 @@ async function main() {
             console.log(
               `[${completedCount}/${totalTests}] ${badge} ${fileTag} ${res.testCase.title} (Quality: ${res.qualityScore.toFixed(1)}/3.0, SoundProb: ${(res.isMeaningfulProbability * 100).toFixed(0)}%, Cat: ${res.category})`,
             );
-            if (res.reasons.length > 0) {
-              for (const reason of res.reasons) {
-                console.log(`         ↳ \x1b[90m${reason}\x1b[0m`);
-              }
+            for (const reason of res.reasons) {
+              console.log(`         ↳ \x1b[90m${reason}\x1b[0m`);
             }
           } else if (completedCount % 50 === 0 || completedCount === totalTests) {
             process.stdout.write(`... Progress: ${completedCount}/${totalTests} tests evaluated\n`);

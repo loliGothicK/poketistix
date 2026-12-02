@@ -18,15 +18,15 @@
     "prepare": "husky",
     "benchmark": "pnpm --filter @poketistix/app run benchmark",
     "check": "pnpm -r run check",
-    "renovate": "pnpm -r run renovate",
+    "renovate": "pnpm update -r --include-workspace-root --latest --include-github-actions && cargo upgrade --manifest-path packages/Cargo.toml -i && cargo update --manifest-path packages/Cargo.toml",
     "kev:serve": "uv run --directory tools/kev --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --port 8009",
     "eval:scenarios": "pnpm --filter @poketistix/engine run eval:scenarios"
   },
   "devDependencies": {
-    "@changesets/changelog-github": "1.0.1",
-    "@changesets/cli": "3.0.3",
+    "@changesets/changelog-github": "2.0.0",
+    "@changesets/cli": "3.1.0",
     "husky": "9.1.7",
-    "lint-staged": "17.5.1",
+    "lint-staged": "17.6.3",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "ts-morph": "catalog:",
@@ -37,7 +37,7 @@
     "*.rs": "rustfmt --edition=2024"
   },
   "volta": {
-    "node": "26.9.0"
+    "node": "26.14.0"
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.25.1"
 }

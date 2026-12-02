@@ -159,13 +159,12 @@ export const CloudSaveButton = React.forwardRef<HTMLButtonElement, CloudSaveButt
 
     // 通常クリック（即時 Sync）
     const handleClick = useCallback(
-      (e: React.MouseEvent<HTMLElement>) => {
+      () => {
         // 長押しが発火していた場合はメニューが開いているのでクリックを無視
         if (menuAnchor) return;
         if (!isSaved && !isLoading) {
           saveMutation.mutate(undefined);
         }
-        void e;
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [menuAnchor, saveMutation],

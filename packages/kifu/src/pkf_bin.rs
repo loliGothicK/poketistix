@@ -112,6 +112,7 @@ impl BattleKifu {
             Regulation::MA => 0u8,
             Regulation::MB => 1u8,
             Regulation::MC => 2u8,
+            Regulation::MD => 3u8,
         };
         out.push(reg_byte);
 
@@ -248,6 +249,7 @@ impl BattleKifu {
             0 => Regulation::MA,
             1 => Regulation::MB,
             2 => Regulation::MC,
+            3 => Regulation::MD,
             other => return Err(format!("Unknown regulation byte: {}", other)),
         };
 

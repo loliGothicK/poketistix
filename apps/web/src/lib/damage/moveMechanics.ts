@@ -212,6 +212,7 @@ export const VARIABLE_POWER_MOVES: ReadonlySet<string> = new Set([
   "rage-fist",
   "eruption",
   "water-spout",
+  "dragon-energy",
   "reversal",
   "flail",
   "gyro-ball",
@@ -260,6 +261,7 @@ function flingPower(item: string | null): number {
     item === "light-clay" ||
     item === "flame-orb" ||
     item === "toxic-orb" ||
+    item === "adrenaline-orb" ||
     item === "light-ball" ||
     item === "kings-rock" ||
     item === "life-orb" ||
@@ -289,7 +291,8 @@ function flingPower(item: string | null): number {
     item === "black-sludge" ||
     item === "white-herb" ||
     item === "mental-herb" ||
-    item === "power-herb"
+    item === "power-herb" ||
+    item === "mirror-herb"
   )
     return 10;
   return 30; // Default fallback
@@ -373,24 +376,6 @@ export function getMoveMechanics(identifier: string, category: MoveCategory): Mo
         ...base,
         computeBasePower: (ctx: PowerContext) => flingPower(ctx.attackerItem),
       }))
-      .with("eruption", "water-spout", "dragon-energy", () => ({
-        ...base,
-        conditions: [
-          {
-            key: "faintedAllies",
-            labelKey: "damageCalc.condFaintedAllies",
-            type: "number",
-            min: 0,
-            max: 5, // Up to 5 fainted allies (typically, can be more with revive but 5 is standard max for singles/doubles normal mode)
-            defaultValue: 0,
-          },
-        ] as const,
-        computeBasePower: (ctx: PowerContext) => {
-          const faints =
-            typeof ctx.conditions.faintedAllies === "number" ? ctx.conditions.faintedAllies : 0;
-          return ctx.basePower + 50 * faints;
-        },
-      }))
       .with("rage-fist", () => ({
         ...base,
         conditions: [
@@ -441,7 +426,7 @@ export function getMoveMechanics(identifier: string, category: MoveCategory): Mo
       }))
 
       // --- Attacker HP proportional ---
-      .with(P.union("eruption", "water-spout"), () => ({
+      .with(P.union("eruption", "water-spout", "dragon-energy"), () => ({
         ...base,
         usesAttackerHp: true,
         computeBasePower: hpProportional,

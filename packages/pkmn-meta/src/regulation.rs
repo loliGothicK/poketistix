@@ -88,4 +88,102 @@ mod tests {
         assert!(is_move_allowed("weavile", 163, Regulation::MC));
         assert!(is_move_allowed("kingambit", 163, Regulation::MC));
     }
+
+    #[test]
+    fn test_regulation_md_patches_and_moves() {
+        // M-C patches remain cumulatively applied in M-D
+        assert!(!is_move_allowed("archaludon", 243, Regulation::MD));
+        assert!(!is_move_allowed("archaludon", 368, Regulation::MD));
+        assert!(is_move_allowed("archaludon", 163, Regulation::MD));
+        assert!(!is_move_allowed("politoed", 1, Regulation::MD));
+
+        // Psych Up (244)
+        for slug in [
+            "alakazam",
+            "alakazammega",
+            "starmie",
+            "mrmime",
+            "mawile",
+            "mawilemega",
+            "altaria",
+            "castform",
+            "absol",
+            "absolmega",
+            "absolmegaz",
+            "roserade",
+            "weavile",
+            "rotom",
+            "liepard",
+            "musharna",
+            "audino",
+            "cofagrigus",
+            "slurpuff",
+            "drampa",
+            "annihilape",
+        ] {
+            assert!(
+                !is_move_allowed(slug, 244, Regulation::MC),
+                "{slug} should not have Psych Up in M-C"
+            );
+            assert!(
+                is_move_allowed(slug, 244, Regulation::MD),
+                "{slug} should have Psych Up in M-D"
+            );
+        }
+        for slug in [
+            "rotomheat",
+            "rotomwash",
+            "rotomfrost",
+            "rotomfan",
+            "rotommow",
+        ] {
+            assert!(
+                is_move_allowed(slug, 244, Regulation::MD),
+                "{slug} should have Psych Up in M-D"
+            );
+        }
+
+        // Slack Off (303)
+        assert!(!is_move_allowed("emboar", 303, Regulation::MC));
+        assert!(is_move_allowed("emboar", 303, Regulation::MD));
+        assert!(is_move_allowed("emboarmega", 303, Regulation::MD));
+
+        // Roost (355)
+        assert!(!is_move_allowed("beedrill", 355, Regulation::MC));
+        assert!(is_move_allowed("beedrill", 355, Regulation::MD));
+        assert!(is_move_allowed("beedrillmega", 355, Regulation::MD));
+        assert!(!is_move_allowed("hydreigon", 355, Regulation::MC));
+        assert!(is_move_allowed("hydreigon", 355, Regulation::MD));
+
+        // Tailwind (366)
+        assert!(!is_move_allowed("emolga", 366, Regulation::MC));
+        assert!(is_move_allowed("emolga", 366, Regulation::MD));
+
+        // Wonder Room (472) & Play Rough (583)
+        assert!(!is_move_allowed("umbreon", 472, Regulation::MC));
+        assert!(is_move_allowed("umbreon", 472, Regulation::MD));
+        for slug in [
+            "vaporeon", "jolteon", "flareon", "espeon", "umbreon", "leafeon", "glaceon",
+        ] {
+            assert!(!is_move_allowed(slug, 583, Regulation::MC));
+            assert!(is_move_allowed(slug, 583, Regulation::MD));
+        }
+
+        // Move stat adjustments
+        let screech = crate::move_meta::get_move_meta("screech").unwrap();
+        assert_eq!(*screech.accuracy(), Some(100));
+
+        let rock_slide = crate::move_meta::get_move_meta("rockslide").unwrap();
+        assert_eq!(*rock_slide.accuracy(), Some(95));
+        assert_eq!(*rock_slide.secondary().as_ref().unwrap().chance(), 20);
+
+        let steel_wing = crate::move_meta::get_move_meta("steelwing").unwrap();
+        assert_eq!(*steel_wing.accuracy(), Some(100));
+
+        let metal_sound = crate::move_meta::get_move_meta("metalsound").unwrap();
+        assert_eq!(*metal_sound.accuracy(), Some(100));
+
+        let frost_breath = crate::move_meta::get_move_meta("frostbreath").unwrap();
+        assert_eq!(*frost_breath.accuracy(), Some(100));
+    }
 }

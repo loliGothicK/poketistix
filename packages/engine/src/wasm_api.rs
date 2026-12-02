@@ -988,6 +988,9 @@ pub fn build_pokemon(p: &InputPokemonData) -> crate::sim::pokemon::Pokemon {
         evs: p.evs.unwrap_or_default(),
         nature: p.nature,
         substitute_hp: p.substitute_hp,
+        battle_bond_used: false,
+        is_commanded: false,
+        commander_form: None,
     }
 }
 

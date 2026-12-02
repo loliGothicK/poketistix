@@ -759,6 +759,12 @@
       "identifier": "soundproof"
     },
     {
+      "identifier": "specialorder",
+      "on_start_stat_boost_self": {
+        "spa": 1
+      }
+    },
+    {
       "identifier": "speedboost"
     },
     {

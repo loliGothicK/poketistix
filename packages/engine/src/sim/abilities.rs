@@ -561,6 +561,10 @@ pub fn get_ability(id: &str) -> Option<Condition> {
             name: "Rough Skin".to_string(),
             ..Default::default()
         }),
+        "specialorder" => Some(Condition {
+            name: "Special Order".to_string(),
+            ..Default::default()
+        }),
         "speedboost" => Some(Condition {
             name: "Speed Boost".to_string(),
             ..Default::default()
@@ -1474,38 +1478,14 @@ pub fn on_try_boost(
     source_effect: Option<&str>,
 ) -> bool {
     match ability_id {
-        "clearbody" | "whitesmoke" | "fullmetalbody" => {
-            if target != source && amount < 0 {
-                return false;
-            }
-            true
-        }
-        "hypercutter" => {
-            if target != source && amount < 0 && stat == crate::sim::battle::Stat::Atk {
-                return false;
-            }
-            true
-        }
-        "keeneye" | "illuminate" => {
-            if target != source && amount < 0 && stat == Stat::Accuracy {
-                return false;
-            }
-            true
-        }
-        "bigpecks" => {
-            if target != source && amount < 0 && stat == crate::sim::battle::Stat::Def {
-                return false;
-            }
-            true
-        }
+        "clearbody" | "whitesmoke" | "fullmetalbody" => !(target != source && amount < 0),
+        "hypercutter" => !(target != source && amount < 0 && stat == crate::sim::battle::Stat::Atk),
+        "keeneye" | "illuminate" => !(target != source && amount < 0 && stat == Stat::Accuracy),
+        "bigpecks" => !(target != source && amount < 0 && stat == crate::sim::battle::Stat::Def),
         "innerfocus" | "oblivious" | "owntempo" | "scrappy" => {
-            if source_effect == Some("intimidate")
+            !(source_effect == Some("intimidate")
                 && amount < 0
-                && stat == crate::sim::battle::Stat::Atk
-            {
-                return false;
-            }
-            true
+                && stat == crate::sim::battle::Stat::Atk)
         }
         _ => true,
     }

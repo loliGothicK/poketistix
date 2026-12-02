@@ -84,12 +84,17 @@ type ConditionDef = {
   readonly labelKey: string;
   /** Only shown in doubles battles. */
   readonly doublesOnly?: boolean;
+  /** Only shown when the selected Pokémon matches this identifier. */
+  readonly pokemonOnly?: string;
 };
 
 const ATTACKER_CONDITIONS: readonly ConditionDef[] = [
+  { key: "commander", labelKey: "damageCalc.commander", doublesOnly: true, pokemonOnly: "dondozo" },
   { key: "burn", labelKey: "damageCalc.burn" },
+  { key: "poison", labelKey: "damageCalc.poison" },
   { key: "helpingHand", labelKey: "damageCalc.helpingHand", doublesOnly: true },
   { key: "charge", labelKey: "damageCalc.charge" },
+  { key: "flashFire", labelKey: "damageCalc.flashFire" },
   { key: "steelySpirit", labelKey: "damageCalc.steelySpirit" },
   { key: "powerSpot", labelKey: "damageCalc.powerSpot", doublesOnly: true },
   { key: "battery", labelKey: "damageCalc.battery", doublesOnly: true },
@@ -101,8 +106,11 @@ const ATTACKER_CONDITIONS: readonly ConditionDef[] = [
 ];
 
 const DEFENDER_CONDITIONS: readonly ConditionDef[] = [
+  { key: "commander", labelKey: "damageCalc.commander", doublesOnly: true, pokemonOnly: "dondozo" },
   { key: "protect", labelKey: "damageCalc.protect" },
   { key: "tarShot", labelKey: "damageCalc.tarShot" },
+  { key: "burn", labelKey: "damageCalc.burn" },
+  { key: "poison", labelKey: "damageCalc.poison" },
   { key: "flowerGift", labelKey: "damageCalc.flowerGift" },
   { key: "tailwind", labelKey: "damageCalc.tailwind" },
   { key: "paralysis", labelKey: "damageCalc.paralysis" },
@@ -218,13 +226,37 @@ export function PokemonPanel({
   }, [isAttacker, activeMoveData, value.ability]);
 
   const conditionDefs = isAttacker ? ATTACKER_CONDITIONS : DEFENDER_CONDITIONS;
-  const visibleConditions = conditionDefs.filter((c) => !c.doublesOnly || isDoubles);
+  const visibleConditions = conditionDefs.filter(
+    (c) => (!c.doublesOnly || isDoubles) && (!c.pokemonOnly || value.identifier === c.pokemonOnly),
+  );
 
   const setEv = (evKey: keyof PokemonPanelState, v: number) =>
     onChange((prev) => ({ ...prev, [evKey]: v }));
 
   const setCondition = (key: string, checked: boolean) =>
-    onChange((prev) => ({ ...prev, conditions: { ...prev.conditions, [key]: checked } }));
+    onChange((prev) => {
+      if (key === "commander") {
+        const wasActive = Boolean(prev.conditions.commander);
+        if (wasActive === checked) {
+          return { ...prev, conditions: { ...prev.conditions, commander: checked } };
+        }
+        const delta = checked ? 2 : -2;
+        const clamp = (n: number) => Math.max(-6, Math.min(6, n));
+        return {
+          ...prev,
+          conditions: { ...prev.conditions, commander: checked },
+          boosts: {
+            ...prev.boosts,
+            atk: clamp((prev.boosts.atk ?? 0) + delta),
+            def: clamp((prev.boosts.def ?? 0) + delta),
+            spa: clamp((prev.boosts.spa ?? 0) + delta),
+            spd: clamp((prev.boosts.spd ?? 0) + delta),
+            spe: clamp((prev.boosts.spe ?? 0) + delta),
+          },
+        };
+      }
+      return { ...prev, conditions: { ...prev.conditions, [key]: checked } };
+    });
 
   return (
     <SurfaceCard
@@ -281,6 +313,10 @@ export function PokemonPanel({
               identifier: next?.identifier ?? null,
               move: null,
               ability: null,
+              conditions:
+                next?.identifier === "dondozo"
+                  ? prev.conditions
+                  : { ...prev.conditions, commander: false },
             }))
           }
           filterOptions={pokemonFilterOptions}

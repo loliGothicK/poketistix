@@ -440,7 +440,7 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
                 this._detectedLanguage = detected;
                 const targetLang = toTesseractLanguageArg(detected);
 
-                const [reinitDone, rest] = await Promise.all([
+                const [, rest] = await Promise.all([
                   detected !== null
                     ? probeWorker.reinitialize(toTesseractLanguageArg(detected))
                     : Promise.resolve(null),
@@ -450,7 +450,6 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
                     ),
                   ),
                 ]);
-                void reinitDone;
                 const all = [probeWorker, ...rest];
                 await Promise.all(
                   all.map((w) => w.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK })),

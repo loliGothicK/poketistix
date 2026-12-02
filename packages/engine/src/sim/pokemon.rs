@@ -61,6 +61,9 @@ pub struct Pokemon {
     pub locked_move_turns: u8,
     pub active_turns: u16,
     pub substitute_hp: i32,
+    pub battle_bond_used: bool,
+    pub is_commanded: bool,
+    pub commander_form: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]

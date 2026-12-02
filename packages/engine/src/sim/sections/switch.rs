@@ -239,7 +239,112 @@ pub fn trigger_switch_in_ability(battle: &mut Battle, player: u8, slot: usize) {
                 battle.section_cure_status(ident);
             }
         }
+        if ability.as_ref().map(|a| a.as_str()) == Some("download") {
+            let opp_active = if player == 1 {
+                &battle.p2.active
+            } else {
+                &battle.p1.active
+            };
+            let mut total_def: i32 = 0;
+            let mut total_spd: i32 = 0;
+            let mut has_foe = false;
+            for foe in opp_active {
+                if foe.hp.into_inner() > 0 && !foe.is_commanded {
+                    has_foe = true;
+                    total_def += foe.defense.apply_boost(foe.boosts.def).into_inner();
+                    total_spd += foe.sp_defense.apply_boost(foe.boosts.spd).into_inner();
+                }
+            }
+            if has_foe {
+                let boost_stat = if total_def < total_spd {
+                    Stat::Atk
+                } else {
+                    Stat::Spa
+                };
+                battle.apply_stat_change(
+                    player,
+                    slot,
+                    vec![(boost_stat, 1)],
+                    player,
+                    Some("download"),
+                );
+            }
+        }
+        if ability.as_ref().map(|a| a.as_str()) == Some("costar") {
+            let ally_ident = PokemonIdent {
+                player,
+                slot: 1 - slot,
+            };
+            let ally_boosts = battle.get_pokemon(ally_ident).and_then(|ally| {
+                if ally.hp.into_inner() > 0 {
+                    Some(ally.boosts.clone())
+                } else {
+                    None
+                }
+            });
+            if let Some(b) = ally_boosts
+                && let Some(p) = battle.get_pokemon_mut(PokemonIdent { player, slot })
+            {
+                p.boosts = b;
+            }
+        }
         battle.update_forecast();
         battle.update_mimicry();
+    }
+
+    // Commander check: if this side has an active Dondozo (not yet merged) and an active
+    // ally with Commander (not yet commanded), merge them and boost Dondozo's stats by +2.
+    let side_active = if player == 1 {
+        &battle.p1.active
+    } else {
+        &battle.p2.active
+    };
+    if side_active.len() >= 2 {
+        let mut dondozo_slot = None;
+        let mut commander_slot = None;
+        let mut commander_species = None;
+        for (idx, p) in side_active.iter().enumerate() {
+            if p.hp.into_inner() <= 0 {
+                continue;
+            }
+            let norm_sp = p.species.replace('-', "").to_lowercase();
+            if norm_sp == "dondozo" && p.commander_form.is_none() {
+                dondozo_slot = Some(idx);
+            } else if p.ability.as_ref().map(|a| a.as_str()) == Some("commander") && !p.is_commanded
+            {
+                commander_slot = Some(idx);
+                commander_species = Some(norm_sp);
+            }
+        }
+        if let (Some(d_slot), Some(c_slot), Some(c_species)) =
+            (dondozo_slot, commander_slot, commander_species)
+            && d_slot != c_slot
+        {
+            if let Some(tatsu) = battle.get_pokemon_mut(PokemonIdent {
+                player,
+                slot: c_slot,
+            }) {
+                tatsu.is_commanded = true;
+            }
+            if let Some(dozo) = battle.get_pokemon_mut(PokemonIdent {
+                player,
+                slot: d_slot,
+            }) {
+                dozo.commander_form = Some(c_species);
+            }
+            battle.apply_stat_change(
+                player,
+                d_slot,
+                vec![
+                    (Stat::Atk, 2),
+                    (Stat::Def, 2),
+                    (Stat::Spa, 2),
+                    (Stat::Spd, 2),
+                    (Stat::Spe, 2),
+                ],
+                player,
+                Some("commander"),
+            );
+        }
     }
 }

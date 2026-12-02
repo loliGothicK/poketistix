@@ -1,6 +1,6 @@
 {
   "name": "@poketistix/engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pokémon simulation engine - powered by Rust/WebAssembly",
   "license": "MIT",
   "repository": {
@@ -24,8 +24,8 @@
     "build": "wasm-pack build --scope poketistix --target bundler --out-dir pkg --out-name engine && wasm-pack build --scope poketistix --target nodejs --out-dir pkg-node --out-name engine",
     "pack": "wasm-pack pack pkg",
     "test": "vitest run",
-    "publish": "pnpm publish --access public --no-git-checks --ignore-scripts",
-    "release": "pnpm run build && pnpm run pack && pnpm run publish",
+    "pkg:publish": "pnpm publish --access public --no-git-checks --ignore-scripts",
+    "release": "pnpm run build && pnpm run pack && pnpm run pkg:publish",
     "check": "cargo check && pnpm exec tsc --noEmit",
     "lint:fix": "cargo clippy --fix --allow-dirty --allow-staged -- -D warnings && oxlint --fix-dangerously .",
     "pretty": "pnpm run check && pnpm run lint:fix && pnpm run fmt",
@@ -40,7 +40,7 @@
     "@pkmn/sim": "catalog:",
     "@poketistix/data": "workspace:*",
     "@types/node": "catalog:",
-    "glob": "13.0.6",
+    "glob": "15.0.0",
     "outdent": "catalog:",
     "oxfmt": "catalog:",
     "oxlint-plugin-eslint": "catalog:",

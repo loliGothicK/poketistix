@@ -58,6 +58,29 @@ export type ResolveContext = {
   isCrit: boolean;
 };
 
+const TYPE_ENHANCING_ITEMS: Readonly<Record<string, Type>> = {
+  "black-belt": "fighting",
+  "black-glasses": "dark",
+  charcoal: "fire",
+  "dragon-fang": "dragon",
+  "fairy-feather": "fairy",
+  "hard-stone": "rock",
+  magnet: "electric",
+  "metal-coat": "steel",
+  "miracle-seed": "grass",
+  "mystic-water": "water",
+  "never-melt-ice": "ice",
+  "poison-barb": "poison",
+  "sharp-beak": "flying",
+  "silk-scarf": "normal",
+  "silver-powder": "bug",
+  "soft-sand": "ground",
+  "spell-tag": "ghost",
+  "twisted-spoon": "psychic",
+};
+
+const MOLD_BREAKER_ABILITIES = new Set(["mold-breaker", "teravolt", "turboblaze"]);
+
 export function effectiveSpeed(
   base: number,
   boost: number,
@@ -98,6 +121,7 @@ export function effectiveSpeed(
 
   if (conditions.tailwind) s = Math.floor((s * 8192) / 4096);
   if (conditions.paralysis && ability !== "quick-feet") s = Math.floor((s * 2048) / 4096);
+  if (ability === "slow-start") s = Math.floor((s * 2048) / 4096);
 
   return s;
 }
@@ -112,7 +136,7 @@ export function isGrounded(
   if (isUndergroundOrSubmerged) return false;
   if (gravity) return true;
   if (item === "iron-ball") return true;
-  if (ability === "levitate") return false;
+  if (ability === "levitate" || ability === "eelevate") return false;
   if (types.includes("flying")) return false;
   return true;
 }
@@ -143,6 +167,9 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   const isPhysical = isPhysicalCategory(move.category);
   const ac = attacker.conditions;
   const dc = defender.conditions;
+  const ignoresDefenderAbility =
+    attacker.ability !== null && MOLD_BREAKER_ABILITIES.has(attacker.ability);
+  const defAbility = ignoresDefenderAbility ? null : defender.ability;
 
   let moveType = move.type;
   let staticPower = move.power ?? 0;
@@ -202,7 +229,7 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   );
   const defenderGrounded = isGrounded(
     defPokemon.types,
-    defender.ability,
+    defAbility,
     defender.item,
     gravity,
     !!attacker.moveConditions.targetUnderground ||
@@ -242,7 +269,11 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   )
     bpModifiers.push(terrainDefensiveModifier(terrain, moveType, move.identifier));
 
-  if (attacker.item === "type-boost") bpModifiers.push(M.TYPE_ITEM);
+  if (
+    attacker.item === "type-boost" ||
+    (attacker.item !== null && TYPE_ENHANCING_ITEMS[attacker.item] === moveType)
+  )
+    bpModifiers.push(M.TYPE_ITEM);
   if (attacker.item === "muscle-band" && isPhysical) bpModifiers.push(4505);
   if (attacker.item === "wise-glasses" && !isPhysical) bpModifiers.push(4505);
 
@@ -262,6 +293,10 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
     bpModifiers.push(6144); // 1.5x
   if (attacker.ability === "tough-claws" && move.classifications.includes("contact"))
     bpModifiers.push(5324); // ~1.3x
+  if (attacker.ability === "sharpness" && move.classifications.includes("slicing"))
+    bpModifiers.push(6144); // 1.5x
+  if (attacker.ability === "punk-rock" && move.classifications.includes("sound-based"))
+    bpModifiers.push(5324); // ~1.3x
   if (
     attacker.ability === "sand-force" &&
     weather === "sandstorm" &&
@@ -272,6 +307,7 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   if (attacker.ability === "steelworker" && moveType === "steel") bpModifiers.push(6144); // 1.5x
   if (attacker.ability === "flare-boost" && ac.burn && !isPhysical) bpModifiers.push(6144); // 1.5x
   if (attacker.ability === "toxic-boost" && ac.poison && isPhysical) bpModifiers.push(6144); // 1.5x
+  if (defAbility === "dry-skin" && moveType === "fire") bpModifiers.push(5120); // 1.25x
 
   for (const m of mechanics.bpModifiers?.(powerCtx) ?? []) bpModifiers.push(m);
 
@@ -297,24 +333,29 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   let attackBoost: number;
   if (mechanics.useTargetAttack) {
     atkStat = effDefAtk;
-    attackBoost = defender.boosts["atk"] ?? 0;
+    attackBoost = attacker.ability === "unaware" ? 0 : (defender.boosts["atk"] ?? 0);
   } else if (mechanics.offensiveStat === "def") {
     atkStat = effAtkDef;
-    attackBoost = attacker.boosts["def"] ?? 0;
+    attackBoost = defAbility === "unaware" ? 0 : (attacker.boosts["def"] ?? 0);
   } else {
     atkStat = mechanics.offensiveStat === "spa" ? atkSpaVal : effAtkAtk;
-    attackBoost = attacker.boosts[mechanics.offensiveStat === "spa" ? "spa" : "atk"] ?? 0;
+    attackBoost =
+      defAbility === "unaware"
+        ? 0
+        : (attacker.boosts[mechanics.offensiveStat === "spa" ? "spa" : "atk"] ?? 0);
   }
 
   const defStat = mechanics.defensiveStat === "spd" ? effDefSpd : effDefDef;
-  const defenseBoost = mechanics.ignoresTargetDefenseBoosts
-    ? 0
-    : (defender.boosts[mechanics.defensiveStat === "spd" ? "spd" : "def"] ?? 0);
+  const defenseBoost =
+    mechanics.ignoresTargetDefenseBoosts || attacker.ability === "unaware"
+      ? 0
+      : (defender.boosts[mechanics.defensiveStat === "spd" ? "spd" : "def"] ?? 0);
 
   const attackModifiers: number[] = [];
   if (attacker.item === "choice-band" && isPhysical) attackModifiers.push(M.CHOICE);
   if (attacker.item === "choice-specs" && !isPhysical) attackModifiers.push(M.CHOICE);
   if (ac.flowerGift && isPhysical) attackModifiers.push(M.FLOWER_GIFT);
+  if (ac.flashFire && moveType === "fire") attackModifiers.push(6144); // 1.5x (persists after Mega Evolution)
 
   if ((attacker.ability === "huge-power" || attacker.ability === "pure-power") && isPhysical)
     attackModifiers.push(M.HUGE_POWER);
@@ -327,7 +368,12 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   if (attacker.ability === "hustle" && isPhysical) attackModifiers.push(6144); // 1.5x
   if (attacker.ability === "solar-power" && weather === "sun" && !isPhysical)
     attackModifiers.push(6144); // 1.5x
+  if (attacker.ability === "transistor" && moveType === "electric") attackModifiers.push(5324); // ~1.3x
+  if (attacker.ability === "dragons-maw" && moveType === "dragon") attackModifiers.push(6144); // 1.5x
+  if (attacker.ability === "slow-start" && isPhysical) attackModifiers.push(2048); // 0.5x
   if (attacker.ability === "defeatist" && attacker.hpPercent <= 50) attackModifiers.push(2048); // 0.5x
+  if (defAbility === "purifying-salt" && moveType === "ghost") attackModifiers.push(2048); // 0.5x
+  if (defAbility === "heatproof" && moveType === "fire") attackModifiers.push(2048); // 0.5x
 
   const defenseModifiers: number[] = [];
   if (dc.flowerGift && !isPhysical) defenseModifiers.push(M.FLOWER_GIFT);
@@ -346,14 +392,14 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   if (defender.item === "eviolite") defenseModifiers.push(6144); // 1.5x for NFE
   if (defender.item === "assault-vest" && !isPhysical) defenseModifiers.push(6144); // 1.5x
   if (
-    defender.ability === "marvel-scale" &&
+    defAbility === "marvel-scale" &&
     (dc.burn || dc.poison || dc.paralysis || dc.sleep) &&
     isPhysical
   )
     defenseModifiers.push(6144); // 1.5x
-  if (defender.ability === "grass-pelt" && terrain === "grassy" && isPhysical)
+  if (defAbility === "grass-pelt" && terrain === "grassy" && isPhysical)
     defenseModifiers.push(6144); // 1.5x
-  if (defender.ability === "fur-coat" && isPhysical) defenseModifiers.push(8192); // 2.0x
+  if (defAbility === "fur-coat" && isPhysical) defenseModifiers.push(8192); // 2.0x
 
   const defType1 = defPokemon.types[0];
   const defType2 = defPokemon.types[1] ?? null;
@@ -368,7 +414,10 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   const isNotVeryEffective = shift < 0;
 
   const finalModifiers: number[] = [];
-  const screenMod = screenModifier(screens, isPhysical, isDoubles, { isCrit });
+  const screenMod = screenModifier(screens, isPhysical, isDoubles, {
+    isCrit,
+    infiltrator: attacker.ability === "infiltrator",
+  });
   if (screenMod !== M.NEUTRAL) finalModifiers.push(screenMod);
   if (attacker.item === "life-orb") finalModifiers.push(M.LIFE_ORB);
   if (attacker.item === "metronome" && typeof attacker.itemConditions.metronome === "number") {
@@ -381,26 +430,43 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
   }
   if (attacker.item === "expert-belt" && isSuperEffective) finalModifiers.push(M.EXPERT_BELT);
 
+  if (attacker.ability === "sniper" && isCrit) finalModifiers.push(6144); // 1.5x
   if (attacker.ability === "tinted-lens" && isNotVeryEffective) finalModifiers.push(M.TINTED_LENS);
-  if ((defender.ability === "solid-rock" || defender.ability === "filter") && isSuperEffective)
+  if ((defAbility === "solid-rock" || defAbility === "filter") && isSuperEffective)
     finalModifiers.push(3072); // 0.75x
-  if (defender.ability === "thick-fat" && (moveType === "fire" || moveType === "ice"))
+  if (defAbility === "thick-fat" && (moveType === "fire" || moveType === "ice"))
     finalModifiers.push(2048); // 0.5x
-  if (defender.ability === "water-bubble" && moveType === "fire") finalModifiers.push(2048); // 0.5x
-  if (defender.ability === "fluffy") {
+  if (defAbility === "water-bubble" && moveType === "fire") finalModifiers.push(2048); // 0.5x
+  if (defAbility === "punk-rock" && move.classifications.includes("sound-based"))
+    finalModifiers.push(2048); // 0.5x
+  if (defAbility === "fluffy") {
     if (move.classifications.includes("contact")) finalModifiers.push(2048); // 0.5x
     if (moveType === "fire") finalModifiers.push(8192); // 2.0x
   }
   if (
-    (defender.ability === "multiscale" || defender.ability === "shadow-shield") &&
+    (defAbility === "multiscale" || defender.ability === "shadow-shield") &&
     defender.hpPercent === 100
   )
     finalModifiers.push(2048); // 0.5x
 
   let immuneOverride: boolean | null = null;
   if (moveType === "ground") {
-    if (gravity) immuneOverride = false;
-    else if (defender.ability === "levitate") immuneOverride = true;
+    if (defAbility === "earth-eater") immuneOverride = true;
+    else if (gravity || defender.item === "iron-ball") immuneOverride = false;
+    else if (defAbility === "levitate" || defAbility === "eelevate") immuneOverride = true;
+  } else if (
+    (moveType === "fire" && (defAbility === "flash-fire" || defAbility === "well-baked-body")) ||
+    (moveType === "water" &&
+      (defAbility === "water-absorb" ||
+        defAbility === "storm-drain" ||
+        defAbility === "dry-skin")) ||
+    (moveType === "electric" &&
+      (defAbility === "volt-absorb" ||
+        defAbility === "lightning-rod" ||
+        defAbility === "motor-drive")) ||
+    (moveType === "grass" && defAbility === "sap-sipper")
+  ) {
+    immuneOverride = true;
   } else if (
     (attacker.ability === "scrappy" || attacker.ability === "mindseye") &&
     (moveType === "normal" || moveType === "fighting") &&
@@ -421,6 +487,13 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
     }
   }
 
+  const isCommanderDondozo = defender.identifier === "dondozo" && Boolean(dc.commander);
+  // In Pokémon Champions, a Commander-merged Dondozo occupies the opposing side alone,
+  // so opposing spread moves (`all-opponents`) deal single-target damage (1.0x) instead of 0.75x.
+  const isSpreadHit =
+    isDoubles &&
+    (move.range === "all-pokemon" || (move.range === "all-opponents" && !isCommanderDondozo));
+
   const input: DamageInput = {
     level: 50,
     basePower,
@@ -431,13 +504,11 @@ export function resolveDamageInput(ctx: ResolveContext): DamageInput | null {
     isPhysical,
     moveType,
     defenderType1: defType1,
-    spreadModifier: spreadModifier(
-      isDoubles && (move.range === "all-opponents" || move.range === "all-pokemon"),
-    ),
+    spreadModifier: spreadModifier(isSpreadHit),
     weatherModifier: weatherModifier(weather, moveType),
     isCrit,
     critModifier: M.CRIT,
-    stabModifier: stabModifier(atkPokemon.types, moveType),
+    stabModifier: stabModifier(atkPokemon.types, moveType, attacker.ability === "adaptability"),
     isBurned: (ac.burn ?? false) && move.identifier !== "facade",
   };
 

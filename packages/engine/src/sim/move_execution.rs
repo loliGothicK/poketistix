@@ -455,7 +455,24 @@ impl Battle {
             }
         }
 
-        let alive_targets = self.get_move_targets(&action);
+        if self
+            .get_pokemon(attacker_ident)
+            .is_some_and(|p| p.is_commanded)
+        {
+            return Ok(());
+        }
+
+        let alive_targets: Vec<(u8, usize)> = self
+            .get_move_targets(&action)
+            .into_iter()
+            .filter(|&(tp, ts)| {
+                self.get_pokemon(PokemonIdent {
+                    player: tp,
+                    slot: ts,
+                })
+                .is_some_and(|p| !p.is_commanded)
+            })
+            .collect();
 
         if let Some(attacker) = self.get_pokemon_mut(attacker_ident) {
             let is_libero = attacker.ability.as_ref().map(|a| a.as_str()) == Some("libero");
@@ -657,10 +674,7 @@ impl Battle {
                                 || p.volatile_status.contains(&VolatileStatus::Spikyshield)
                                 || p.volatile_status.contains(&VolatileStatus::Banefulbunker)
                                 || p.volatile_status.contains(&VolatileStatus::Kingsshield);
-                            if protecting {
-                                return false;
-                            }
-                            true
+                            !protecting
                         } else {
                             false
                         }
@@ -761,11 +775,54 @@ impl Battle {
                             Some("moxie"),
                         );
                     }
+
+                    // Battle Bond check (Champions / Gen 9: once per battle +1 Atk/SpA/Spe on KO)
+                    if target_ident.player != attacker_ident.player
+                        && self.get_pokemon(attacker_ident).is_some_and(|p| {
+                            p.hp > 0
+                                && !p.battle_bond_used
+                                && p.ability.as_ref().map(|a| a.as_str()) == Some("battlebond")
+                        })
+                    {
+                        if let Some(p) = self.get_pokemon_mut(attacker_ident) {
+                            p.battle_bond_used = true;
+                        }
+                        self.apply_stat_change(
+                            attacker_ident.player,
+                            attacker_ident.slot,
+                            vec![(Stat::Atk, 1), (Stat::Spa, 1), (Stat::Spe, 1)],
+                            attacker_ident.player,
+                            Some("battlebond"),
+                        );
+                    }
                 }
             }
 
             if !hit_anyone_this_turn {
                 break 'hit_loop;
+            }
+        }
+
+        // Order Up: when used by Commander-merged Dondozo, boost stat based on Tatsugiri form
+        if action.move_id == "orderup" && move_successful {
+            let cmd_form = self
+                .get_pokemon(attacker_ident)
+                .and_then(|p| p.commander_form.clone());
+            if let Some(form) = cmd_form {
+                let boost_stat = if form.contains("droopy") {
+                    Stat::Def
+                } else if form.contains("stretchy") {
+                    Stat::Spe
+                } else {
+                    Stat::Atk
+                };
+                self.apply_stat_change(
+                    attacker_ident.player,
+                    attacker_ident.slot,
+                    vec![(boost_stat, 1)],
+                    attacker_ident.player,
+                    Some("orderup"),
+                );
             }
         }
 
@@ -1254,11 +1311,7 @@ impl Battle {
             skip_turn = true;
         }
 
-        if skip_turn {
-            return false;
-        }
-
-        true
+        !skip_turn
     }
 
     fn get_move_targets(&self, action: &crate::sim::action::MoveAction) -> Vec<(u8, usize)> {
@@ -2263,12 +2316,13 @@ impl Battle {
 
         let mut substitute_hit = false;
         let mut substitute_broken = false;
-        let attacker_infiltrator = self
-            .get_pokemon(attacker_ident)
-            .and_then(|p| p.ability.as_ref().map(|a| a.as_str()))
-            == Some("infiltrator");
+        let attacker_bypasses_sub = matches!(
+            self.get_pokemon(attacker_ident)
+                .and_then(|p| p.ability.as_ref().map(|a| a.as_str())),
+            Some("infiltrator") | Some("stalwart")
+        );
         let is_sound_move = meta_opt.as_ref().is_some_and(|m| *m.is_sound());
-        let bypass_substitute = attacker_infiltrator || is_sound_move;
+        let bypass_substitute = attacker_bypasses_sub || is_sound_move;
 
         if !is_status_move
             && damage > 0
@@ -2570,6 +2624,16 @@ impl Battle {
                 .get_pokemon(target_ident)
                 .is_some_and(|p| p.hp.into_inner() > 0)
             {
+                if effectiveness > 0 && defender_item == Some(ItemId::WeaknessPolicy) {
+                    self.section_consume_item(target_ident);
+                    self.apply_stat_change(
+                        t_player,
+                        t_slot,
+                        vec![(Stat::Atk, 2), (Stat::Spa, 2)],
+                        t_player,
+                        Some("weaknesspolicy"),
+                    );
+                }
                 if defender_item == Some(ItemId::EjectButton) {
                     self.section_consume_item(target_ident);
                     self.force_switch_random(target_ident);
@@ -2882,6 +2946,23 @@ impl Battle {
                             t_player,
                             Some("watercompaction"),
                         );
+                    }
+                    "colorchange" if hp_after > 0 => {
+                        if let Some(target_p) = self.get_pokemon_mut(target_ident)
+                            && !(target_p.type1 == move_type
+                                && target_p.type2.is_none()
+                                && target_p.added_type.is_none())
+                        {
+                            target_p.type1 = move_type;
+                            target_p.type2 = None;
+                            target_p.added_type = None;
+                            self.log.push(BattleLog::Start {
+                                target: target_ident,
+                                effect: format!(
+                                    "typechange|{move_type:?}|[from] ability: Color Change"
+                                ),
+                            });
+                        }
                     }
                     "steamengine"
                         if (move_type == Type::Fire || move_type == Type::Water)

@@ -15511,6 +15511,20 @@
       "category_id": 44,
       "fling_power": "",
       "fling_effect_id": ""
+    },
+    {
+      "id": 2218,
+      "identifier": "heatranite",
+      "category_id": 44,
+      "fling_power": "",
+      "fling_effect_id": ""
+    },
+    {
+      "id": 2219,
+      "identifier": "tatsugirinite",
+      "category_id": 44,
+      "fling_power": "",
+      "fling_effect_id": ""
     }
   ]
 }

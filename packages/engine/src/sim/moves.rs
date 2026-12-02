@@ -1192,6 +1192,132 @@ pub fn handle_move_target_effect(
         }
     }
 
+    if move_id == "conversion" {
+        let source_ident = PokemonIdent {
+            player: source_player,
+            slot: source_slot,
+        };
+        let first_move_type = battle
+            .get_pokemon(source_ident)
+            .and_then(|p| p.moves.first())
+            .and_then(|m| pkmn_meta::move_meta::get_move_meta(m))
+            .map(|meta| *meta.move_type());
+        if let Some(new_type) = first_move_type
+            && let Some(source) = battle.get_pokemon_mut(source_ident)
+            && !(source.type1 == new_type && source.type2.is_none() && source.added_type.is_none())
+        {
+            source.type1 = new_type;
+            source.type2 = None;
+            source.added_type = None;
+            battle.log.push(BattleLog::Start {
+                target: source_ident,
+                effect: format!("typechange|{new_type:?}|[from] move: Conversion"),
+            });
+        }
+    }
+
+    if move_id == "conversion2" {
+        let source_ident = PokemonIdent {
+            player: source_player,
+            slot: source_slot,
+        };
+        let target_ident = PokemonIdent {
+            player: target_player,
+            slot: target_slot,
+        };
+        let last_move_type = battle
+            .get_pokemon(target_ident)
+            .and_then(|p| p.last_move_used.as_deref())
+            .and_then(pkmn_meta::move_meta::get_move_meta)
+            .map(|meta| *meta.move_type());
+        if let Some(atk_type) = last_move_type {
+            let current_types = battle
+                .get_pokemon(source_ident)
+                .map(|p| p.get_types())
+                .unwrap_or_default();
+            const ALL_TYPES: [Type; 18] = [
+                Type::Normal,
+                Type::Fire,
+                Type::Water,
+                Type::Electric,
+                Type::Grass,
+                Type::Ice,
+                Type::Fighting,
+                Type::Poison,
+                Type::Ground,
+                Type::Flying,
+                Type::Psychic,
+                Type::Bug,
+                Type::Rock,
+                Type::Ghost,
+                Type::Dragon,
+                Type::Dark,
+                Type::Steel,
+                Type::Fairy,
+            ];
+            if let Some(&chosen) = ALL_TYPES.iter().find(|&&cand| {
+                !current_types.contains(&cand)
+                    && (damage_calc::is_immune(atk_type, cand, None, None)
+                        || damage_calc::type_effectiveness_shift(atk_type, cand, None, None) < 0)
+            }) && let Some(source) = battle.get_pokemon_mut(source_ident)
+            {
+                source.type1 = chosen;
+                source.type2 = None;
+                source.added_type = None;
+                battle.log.push(BattleLog::Start {
+                    target: source_ident,
+                    effect: format!("typechange|{chosen:?}|[from] move: Conversion 2"),
+                });
+            }
+        }
+    }
+
+    if move_id == "doodle" {
+        let target_ident = PokemonIdent {
+            player: target_player,
+            slot: target_slot,
+        };
+        let target_ability = battle
+            .get_pokemon(target_ident)
+            .and_then(|p| p.ability.clone());
+        let uncopyable = [
+            "battlebond",
+            "commander",
+            "disguise",
+            "illusion",
+            "imposter",
+            "multitype",
+            "stancechange",
+            "wonderguard",
+            "zenmode",
+            "zerotohero",
+        ];
+        if let Some(ab) = target_ability
+            && !uncopyable.contains(&ab.as_str())
+        {
+            let active_len = if source_player == 1 {
+                battle.p1.active.len()
+            } else {
+                battle.p2.active.len()
+            };
+            for s in 0..active_len {
+                let ident = PokemonIdent {
+                    player: source_player,
+                    slot: s,
+                };
+                if let Some(p) = battle.get_pokemon_mut(ident)
+                    && p.hp.into_inner() > 0
+                    && !p
+                        .ability
+                        .as_ref()
+                        .is_some_and(|a| uncopyable.contains(&a.as_str()))
+                {
+                    p.ability = Some(ab.clone());
+                }
+            }
+        }
+    }
+
     if move_id == "roleplay" {
         let target_ability = battle
             .get_pokemon(PokemonIdent {
