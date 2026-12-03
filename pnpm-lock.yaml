@@ -455,16 +455,16 @@ importers:
         version: 8.1.4
       '@content-collections/cli':
         specifier: 0.1.9
-        version: 0.1.9(@content-collections/core@0.15.3(typescript@7.0.2))
+        version: 0.1.9(@content-collections/core@0.15.5(typescript@7.0.2))
       '@content-collections/core':
-        specifier: 0.15.3
-        version: 0.15.3(typescript@7.0.2)
+        specifier: 0.15.5
+        version: 0.15.5(typescript@7.0.2)
       '@content-collections/mdx':
         specifier: 0.2.2
-        version: 0.2.2(@content-collections/core@0.15.3(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+        version: 0.2.2(@content-collections/core@0.15.5(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
       '@content-collections/next':
         specifier: 0.2.11
-        version: 0.2.11(@content-collections/core@0.15.3(typescript@7.0.2))(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        version: 0.2.11(@content-collections/core@0.15.5(typescript@7.0.2))(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@next/env':
         specifier: 16.4.6
         version: 16.4.6
@@ -923,8 +923,8 @@ packages:
     peerDependencies:
       '@content-collections/core': 0.x
 
-  '@content-collections/core@0.15.3':
-    resolution: {integrity: sha512-0tdMU9I6U1wQWh8/TcKbcSKWOzICujaWFpogltiZ7trDh8q7RSAEmO4QOs4+wrd2QtMgRmOcFgmT7P8iElH3jw==}
+  '@content-collections/core@0.15.5':
+    resolution: {integrity: sha512-4qFEXxm/qIBw2Pokdxu1m/oSCZ8N788S6KHMXI0y/ZWUQF3SoAZisgB7bXcA2Pxb+x9nhlQ9zaRETd5bVbkTkA==}
     peerDependencies:
       typescript: ^5.0.2 || ^6.0.0 || ^7.0.0
 
@@ -6858,16 +6858,16 @@ snapshots:
       style-mod: 4.1.5
       w3c-keyname: 2.2.8
 
-  '@content-collections/cli@0.1.9(@content-collections/core@0.15.3(typescript@7.0.2))':
+  '@content-collections/cli@0.1.9(@content-collections/core@0.15.5(typescript@7.0.2))':
     dependencies:
       '@clerc/core': 1.3.1
       '@clerc/plugin-completions': 1.3.1(@clerc/core@1.3.1)
       '@clerc/plugin-help': 1.3.1(@clerc/core@1.3.1)
       '@clerc/plugin-version': 1.3.1(@clerc/core@1.3.1)
-      '@content-collections/core': 0.15.3(typescript@7.0.2)
-      '@content-collections/integrations': 0.5.0(@content-collections/core@0.15.3(typescript@7.0.2))
+      '@content-collections/core': 0.15.5(typescript@7.0.2)
+      '@content-collections/integrations': 0.5.0(@content-collections/core@0.15.5(typescript@7.0.2))
 
-  '@content-collections/core@0.15.3(typescript@7.0.2)':
+  '@content-collections/core@0.15.5(typescript@7.0.2)':
     dependencies:
       '@11ty/gray-matter': 3.0.0
       '@standard-schema/spec': 1.1.0
@@ -6882,13 +6882,13 @@ snapshots:
       typescript: 7.0.2
       yaml: 2.9.1
 
-  '@content-collections/integrations@0.5.0(@content-collections/core@0.15.3(typescript@7.0.2))':
+  '@content-collections/integrations@0.5.0(@content-collections/core@0.15.5(typescript@7.0.2))':
     dependencies:
-      '@content-collections/core': 0.15.3(typescript@7.0.2)
+      '@content-collections/core': 0.15.5(typescript@7.0.2)
 
-  '@content-collections/mdx@0.2.2(@content-collections/core@0.15.3(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
+  '@content-collections/mdx@0.2.2(@content-collections/core@0.15.5(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
     dependencies:
-      '@content-collections/core': 0.15.3(typescript@7.0.2)
+      '@content-collections/core': 0.15.5(typescript@7.0.2)
       esbuild: 0.25.12
       mdx-bundler: 10.1.1(esbuild@0.25.12)(supports-color@10.2.2)
       react: 19.3.1
@@ -6897,10 +6897,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@content-collections/next@0.2.11(@content-collections/core@0.15.3(typescript@7.0.2))(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+  '@content-collections/next@0.2.11(@content-collections/core@0.15.5(typescript@7.0.2))(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:
-      '@content-collections/core': 0.15.3(typescript@7.0.2)
-      '@content-collections/integrations': 0.5.0(@content-collections/core@0.15.3(typescript@7.0.2))
+      '@content-collections/core': 0.15.5(typescript@7.0.2)
+      '@content-collections/integrations': 0.5.0(@content-collections/core@0.15.5(typescript@7.0.2))
       next: 16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   '@cspotcode/source-map-support@0.8.1':
