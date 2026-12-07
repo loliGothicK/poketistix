@@ -463,8 +463,8 @@ importers:
         specifier: 0.2.2
         version: 0.2.2(@content-collections/core@0.15.3(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
       '@content-collections/next':
-        specifier: 0.2.11
-        version: 0.2.11(@content-collections/core@0.15.3(typescript@7.0.2))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        specifier: 0.2.12
+        version: 0.2.12(@content-collections/core@0.15.3(typescript@7.0.2))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@next/env':
         specifier: 16.5.0
         version: 16.5.0
@@ -941,6 +941,11 @@ packages:
     peerDependencies:
       '@content-collections/core': 0.x
 
+  '@content-collections/integrations@0.6.0':
+    resolution: {integrity: sha512-G9es7vz4ZPTzamuuUF0RzdWP1WsBRpKMbQyKcjfk/XJudtXwWQCwRXtgpxRFFzW+Z3QhuFjIT4f8k/JdAr0DGQ==}
+    peerDependencies:
+      '@content-collections/core': 0.x
+
   '@content-collections/mdx@0.2.2':
     resolution: {integrity: sha512-7Xx8AohrSuq1jn/k44qWIq1s666KnksGPk64nnoY/T9mFZ7fZkdEtYezBsNpzkDMMKTnf65CNIvyFHtwTD2muA==}
     peerDependencies:
@@ -948,8 +953,8 @@ packages:
       react: '>= 18'
       react-dom: '>= 18'
 
-  '@content-collections/next@0.2.11':
-    resolution: {integrity: sha512-/JV+QEXjsWRD5Qn9uBiMUB/2ml66wCRllG6PuJUpOH7PMT4cy/Qk5UnIEpfjdINF6rxfXjUtv8z9Q8QWxR6ZQg==}
+  '@content-collections/next@0.2.12':
+    resolution: {integrity: sha512-do6DXKIfUtI9hoCwTD3F6ilgQKSx6uCxs0wLnfpCVTINm8AOLdxfVTt1zg1G1766ASN+xOwlba2oPVVcdi/W5w==}
     peerDependencies:
       '@content-collections/core': 0.x
       next: ^12 || ^13 || ^14 || ^15 || ^16
@@ -6966,6 +6971,10 @@ snapshots:
     dependencies:
       '@content-collections/core': 0.15.3(typescript@7.0.2)
 
+  '@content-collections/integrations@0.6.0(@content-collections/core@0.15.3(typescript@7.0.2))':
+    dependencies:
+      '@content-collections/core': 0.15.3(typescript@7.0.2)
+
   '@content-collections/mdx@0.2.2(@content-collections/core@0.15.3(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
     dependencies:
       '@content-collections/core': 0.15.3(typescript@7.0.2)
@@ -6977,10 +6986,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@content-collections/next@0.2.11(@content-collections/core@0.15.3(typescript@7.0.2))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+  '@content-collections/next@0.2.12(@content-collections/core@0.15.3(typescript@7.0.2))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:
       '@content-collections/core': 0.15.3(typescript@7.0.2)
-      '@content-collections/integrations': 0.5.0(@content-collections/core@0.15.3(typescript@7.0.2))
+      '@content-collections/integrations': 0.6.0(@content-collections/core@0.15.3(typescript@7.0.2))
       next: 16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   '@cspotcode/source-map-support@0.8.1':
@@ -8773,7 +8782,7 @@ snapshots:
 
   '@testing-library/dom@10.4.2':
     dependencies:
-      '@babel/code-frame': 7.29.7
+      '@babel/code-frame': 7.29.17
       '@babel/runtime': 7.29.16
       '@types/aria-query': 5.0.4
       aria-query: 5.3.0
