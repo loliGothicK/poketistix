@@ -569,8 +569,8 @@ importers:
         version: 0.0.4
     devDependencies:
       '@pkmn/mods':
-        specifier: 0.11.0
-        version: 0.11.0
+        specifier: 0.11.2
+        version: 0.11.2
       '@pkmn/sim':
         specifier: 'catalog:'
         version: 0.11.0
@@ -2755,11 +2755,14 @@ packages:
   '@pkmn/dex-types@0.11.0':
     resolution: {integrity: sha512-y6n6tCcADrz87r5VoK+ywdwAEHbyWkFbOvrCLpAcTRDs/h/Z+yMmDJtScXlY7biYYJ4sR8U+FOWjJ9HbVzjLmw==}
 
+  '@pkmn/dex-types@0.11.2':
+    resolution: {integrity: sha512-sf8+bQGGxs/3WqDhh+ZDJ4deWIIxM1HiiAm2V5elV5OCDuJBV/4rASDhYslA7cDajkmgGYwxIiveADdLnJipBw==}
+
   '@pkmn/dex@0.11.0':
     resolution: {integrity: sha512-WRauv0I3TZ4Xp8iN5HsaclfFOwEIEtu+L15nk01fga9BOIsQHIxw/zIObWrLcE4x2F9wta5I+7ty1m5TPvl1kQ==}
 
-  '@pkmn/mods@0.11.0':
-    resolution: {integrity: sha512-Ct9HedkwytzF7WXJ0RRyPmE8i0riavJMkdM9/I8dKpbW4xQXZz+sBKJEOf5+7+HvHGvCuJnbXoJ0/BJCp6sl8w==}
+  '@pkmn/mods@0.11.2':
+    resolution: {integrity: sha512-Axs7JnH1JLd4TxVG7377vIIeymkKI7JWbe5WL72+/mMJD1sSM9XuqNWwmFqVQyP60wASq0VErUUsVp/0+9rpTA==}
 
   '@pkmn/sets@6.0.0':
     resolution: {integrity: sha512-WhrKcJsH4hRpQIy52G1NYbSHTPHa3bLSWLL6vK9QSQeki8ugZ+M2yJScYl3GIFW8F1VxjzgJzWXvNXkoYCPTwA==}
@@ -8257,13 +8260,17 @@ snapshots:
     dependencies:
       '@pkmn/types': 5.0.0
 
+  '@pkmn/dex-types@0.11.2':
+    dependencies:
+      '@pkmn/types': 5.0.0
+
   '@pkmn/dex@0.11.0':
     dependencies:
       '@pkmn/dex-types': 0.11.0
 
-  '@pkmn/mods@0.11.0':
+  '@pkmn/mods@0.11.2':
     dependencies:
-      '@pkmn/dex-types': 0.11.0
+      '@pkmn/dex-types': 0.11.2
 
   '@pkmn/sets@6.0.0':
     dependencies:
@@ -8773,7 +8780,7 @@ snapshots:
 
   '@testing-library/dom@10.4.2':
     dependencies:
-      '@babel/code-frame': 7.29.7
+      '@babel/code-frame': 7.29.17
       '@babel/runtime': 7.29.16
       '@types/aria-query': 5.0.4
       aria-query: 5.3.0
