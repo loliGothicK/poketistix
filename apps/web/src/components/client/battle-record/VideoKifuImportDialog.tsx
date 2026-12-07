@@ -7,7 +7,9 @@ import {
   Badge,
   Box,
   Button,
+  Checkbox,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -31,12 +33,21 @@ import type { TrainedPokemon } from "@/store/team/team";
 import type { BattleRecordDraft } from "./formState";
 import {
   analysisSummaryToBattleRecordDraft,
-  analyzeBattleVideoFile,
+  analyzeBattleVideoMatches,
   buildChampionsDictionaries,
   parsePbnToAnalysisSummary,
   type VideoAnalysisProgress,
+  type VideoKifuAnalysisSummary,
 } from "@/services/videoKifuAnalyzer";
 import { flexRowCenter, sectionLabel } from "@/theme/sx";
+
+export interface VideoBatchImportEntry {
+  readonly matchIndex: number;
+  readonly draft: BattleRecordDraft;
+  readonly pbnText: string;
+  readonly startTimeSec: number;
+  readonly endTimeSec: number;
+}
 
 interface VideoKifuImportDialogProps {
   readonly open: boolean;
@@ -45,6 +56,21 @@ interface VideoKifuImportDialogProps {
   readonly teamMembers: readonly TrainedPokemon[];
   readonly regulation?: string;
   readonly onApplyDraft: (draft: BattleRecordDraft, pbnText: string) => void;
+  readonly onImportBatch?: (
+    entries: readonly VideoBatchImportEntry[],
+    onEntrySaved?: (indexInBatch: number) => void,
+  ) => Promise<void>;
+}
+
+interface EditableMatchState {
+  readonly matchIndex: number;
+  readonly startTimeSec: number;
+  readonly endTimeSec: number;
+  readonly pbnText: string;
+  readonly detectedRating: number | null;
+  readonly error: string | null;
+  readonly validationWarnings: readonly string[] | null;
+  readonly selectedForImport: boolean;
 }
 
 const formatTimestampMs = (ms: number): string => {
@@ -61,6 +87,7 @@ export function VideoKifuImportDialog({
   teamMembers,
   regulation,
   onApplyDraft,
+  onImportBatch,
 }: VideoKifuImportDialogProps) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -72,11 +99,14 @@ export function VideoKifuImportDialog({
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [batchSaving, setBatchSaving] = useState(false);
   const [progress, setProgress] = useState<VideoAnalysisProgress | null>(null);
-  const [pbnText, setPbnText] = useState("");
-  const [detectedRating, setDetectedRating] = useState<number | null>(null);
+  const [matches, setMatches] = useState<readonly EditableMatchState[]>([]);
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const [manualPbnText, setManualPbnText] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [validationWarnings, setValidationWarnings] = useState<readonly string[] | null>(null);
+
+  const isBusy = analyzing || batchSaving;
 
   useEffect(() => {
     return () => {
@@ -96,14 +126,64 @@ export function VideoKifuImportDialog({
     );
   }, [i18n]);
 
-  const parsedSummary = useMemo(() => {
-    if (pbnText.trim().length === 0) return null;
-    const base = parsePbnToAnalysisSummary(pbnText);
-    return {
-      ...base,
-      detectedRating: detectedRating ?? base.detectedRating,
-    };
-  }, [pbnText, detectedRating]);
+  const parsedSummariesByMatch = useMemo<readonly (VideoKifuAnalysisSummary | null)[]>(() => {
+    return matches.map((m) => {
+      if (m.pbnText.trim().length === 0) return null;
+      const base = parsePbnToAnalysisSummary(m.pbnText);
+      return {
+        ...base,
+        detectedRating: m.detectedRating ?? base.detectedRating,
+      };
+    });
+  }, [matches]);
+
+  const activeMatch = matches[activeMatchIdx] ?? null;
+  const activePbnText = activeMatch ? activeMatch.pbnText : manualPbnText;
+  const activeValidationWarnings = activeMatch?.validationWarnings ?? null;
+  const activeMatchError = activeMatch?.error ?? null;
+
+  const parsedSummary = useMemo<VideoKifuAnalysisSummary | null>(() => {
+    if (matches.length > 0) {
+      return parsedSummariesByMatch[activeMatchIdx] ?? null;
+    }
+    if (manualPbnText.trim().length === 0) return null;
+    return parsePbnToAnalysisSummary(manualPbnText);
+  }, [matches.length, parsedSummariesByMatch, activeMatchIdx, manualPbnText]);
+
+  const selectedBatchEntries = useMemo<readonly VideoBatchImportEntry[]>(() => {
+    if (!onImportBatch) return [];
+    const entries: VideoBatchImportEntry[] = [];
+    matches.forEach((m, idx) => {
+      if (!m.selectedForImport) return;
+      const summary = parsedSummariesByMatch[idx];
+      if (!summary) return;
+      const draft = analysisSummaryToBattleRecordDraft(summary, {
+        teamId,
+        myTeam: teamMembers,
+      });
+      entries.push({
+        matchIndex: m.matchIndex,
+        draft,
+        pbnText: m.pbnText,
+        startTimeSec: m.startTimeSec,
+        endTimeSec: m.endTimeSec,
+      });
+    });
+    return entries;
+  }, [matches, onImportBatch, parsedSummariesByMatch, teamId, teamMembers]);
+
+  const selectableMatchCount = useMemo(
+    () => parsedSummariesByMatch.filter((s) => s !== null).length,
+    [parsedSummariesByMatch],
+  );
+
+  const allValidSelected =
+    selectableMatchCount > 0 && selectedBatchEntries.length === selectableMatchCount;
+
+  const handleSeekTo = (timestampMs: number | null) => {
+    if (timestampMs === null || !previewVideoRef.current) return;
+    previewVideoRef.current.currentTime = Math.max(0, timestampMs / 1000);
+  };
 
   const handleSelectFile = (file: File | null) => {
     if (!file) return;
@@ -114,24 +194,23 @@ export function VideoKifuImportDialog({
     previewUrlRef.current = nextUrl;
     setVideoPreviewUrl(nextUrl);
     setVideoFile(file);
-    setDetectedRating(null);
+    setMatches([]);
+    setActiveMatchIdx(0);
     setErrorMessage(null);
-    setValidationWarnings(null);
   };
 
   const handleStartAnalysis = async () => {
-    if (!videoFile || analyzing) return;
+    if (!videoFile || isBusy) return;
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     setAnalyzing(true);
     setErrorMessage(null);
-    setValidationWarnings(null);
     setProgress(null);
 
     try {
-      const summary = await analyzeBattleVideoFile({
+      const items = await analyzeBattleVideoMatches({
         file: videoFile,
         myTeam: teamMembers,
         dictionaries,
@@ -140,9 +219,33 @@ export function VideoKifuImportDialog({
         signal: controller.signal,
         onProgress: (p) => setProgress(p),
       });
-      setPbnText(summary.pbnText);
-      setDetectedRating(summary.detectedRating);
-      setValidationWarnings(summary.validationErrors ?? null);
+
+      if (items.length === 0) {
+        setMatches([]);
+        setActiveMatchIdx(0);
+        setErrorMessage(t("battleRecord.videoImport.noMatchesDetected"));
+        return;
+      }
+
+      const nextMatches: EditableMatchState[] = items.map((item) => ({
+        matchIndex: item.segment.matchIndex,
+        startTimeSec: item.segment.startTimeSec,
+        endTimeSec: item.segment.endTimeSec,
+        pbnText: item.summary?.pbnText ?? "",
+        detectedRating: item.summary?.detectedRating ?? null,
+        error: item.error,
+        validationWarnings: item.summary?.validationErrors ?? null,
+        selectedForImport: item.summary !== null,
+      }));
+
+      const firstValidIdx = nextMatches.findIndex((m) => m.error === null);
+      const initialIdx = firstValidIdx >= 0 ? firstValidIdx : 0;
+      setMatches(nextMatches);
+      setActiveMatchIdx(initialIdx);
+      const initialStart = nextMatches[initialIdx]?.startTimeSec;
+      if (initialStart !== undefined) {
+        handleSeekTo(initialStart * 1000);
+      }
     } catch (err: unknown) {
       if (!controller.signal.aborted) {
         const msg =
@@ -154,9 +257,47 @@ export function VideoKifuImportDialog({
     }
   };
 
-  const handleSeekTo = (timestampMs: number | null) => {
-    if (timestampMs === null || !previewVideoRef.current) return;
-    previewVideoRef.current.currentTime = Math.max(0, timestampMs / 1000);
+  const handlePbnChange = (nextText: string) => {
+    if (matches.length === 0) {
+      setManualPbnText(nextText);
+      return;
+    }
+    setMatches((prev) =>
+      prev.map((m, idx) =>
+        idx === activeMatchIdx
+          ? {
+              ...m,
+              pbnText: nextText,
+              error: nextText.trim().length > 0 ? null : m.error,
+            }
+          : m,
+      ),
+    );
+  };
+
+  const handleToggleMatchSelected = (idx: number) => {
+    if (isBusy) return;
+    setMatches((prev) =>
+      prev.map((m, i) => (i === idx ? { ...m, selectedForImport: !m.selectedForImport } : m)),
+    );
+  };
+
+  const handleToggleAllMatches = () => {
+    if (isBusy) return;
+    const nextVal = !allValidSelected;
+    setMatches((prev) =>
+      prev.map((m, idx) =>
+        parsedSummariesByMatch[idx] !== null ? { ...m, selectedForImport: nextVal } : m,
+      ),
+    );
+  };
+
+  const handleSelectActiveMatch = (idx: number) => {
+    setActiveMatchIdx(idx);
+    const target = matches[idx];
+    if (target) {
+      handleSeekTo(target.startTimeSec * 1000);
+    }
   };
 
   const handleApplyToForm = () => {
@@ -165,7 +306,30 @@ export function VideoKifuImportDialog({
       teamId,
       myTeam: teamMembers,
     });
-    onApplyDraft(draft, parsedSummary.pbnText);
+    onApplyDraft(draft, activePbnText);
+  };
+
+  const handleBatchSave = async () => {
+    if (!onImportBatch || selectedBatchEntries.length === 0 || isBusy) return;
+    const batchSnapshot = [...selectedBatchEntries];
+    setBatchSaving(true);
+    setErrorMessage(null);
+    try {
+      await onImportBatch(batchSnapshot, (savedIdx) => {
+        const savedMatchIndex = batchSnapshot[savedIdx]?.matchIndex;
+        if (savedMatchIndex === undefined) return;
+        setMatches((prev) =>
+          prev.map((m) =>
+            m.matchIndex === savedMatchIndex ? { ...m, selectedForImport: false } : m,
+          ),
+        );
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t("battleRecord.saveFailed");
+      setErrorMessage(msg || t("battleRecord.saveFailed"));
+    } finally {
+      setBatchSaving(false);
+    }
   };
 
   const progressPct =
@@ -173,10 +337,38 @@ export function VideoKifuImportDialog({
       ? Math.min(100, Math.round((progress.currentTimeSec / progress.durationSec) * 100))
       : 0;
 
+  const progressText = (() => {
+    if (!progress || progress.durationSec <= 0) {
+      return t("battleRecord.videoImport.initializing");
+    }
+    if (progress.stage === "scanning") {
+      return t("battleRecord.videoImport.scanningSegments", {
+        current: Math.round(progress.currentTimeSec),
+        total: Math.round(progress.durationSec),
+      });
+    }
+    if (progress.stage === "analyzing" && (progress.totalMatches ?? 0) > 1) {
+      return t("battleRecord.videoImport.analyzingMatch", {
+        match: (progress.matchIndex ?? 0) + 1,
+        totalMatches: progress.totalMatches,
+        current: Math.round(progress.currentTimeSec),
+        total: Math.round(progress.durationSec),
+        turns: progress.detectedTurns,
+      });
+    }
+    return t("battleRecord.videoImport.analyzing", {
+      current: Math.round(progress.currentTimeSec),
+      total: Math.round(progress.durationSec),
+      turns: progress.detectedTurns,
+    });
+  })();
+
+  const isMultiMatchMode = matches.length > 1;
+
   return (
     <Dialog
       open={open}
-      onClose={analyzing ? undefined : onClose}
+      onClose={isBusy ? undefined : onClose}
       maxWidth="md"
       fullWidth
       scroll="paper"
@@ -204,7 +396,7 @@ export function VideoKifuImportDialog({
           <IconButton
             size="small"
             onClick={onClose}
-            disabled={analyzing}
+            disabled={isBusy}
             aria-label={t("common.close")}
           >
             <Close />
@@ -275,7 +467,7 @@ export function VideoKifuImportDialog({
                   <Button
                     size="small"
                     variant="outlined"
-                    disabled={analyzing}
+                    disabled={isBusy}
                     onClick={() => fileInputRef.current?.click()}
                   >
                     {t("battleRecord.videoImport.changeFile")}
@@ -283,7 +475,7 @@ export function VideoKifuImportDialog({
                   <Button
                     size="small"
                     variant="contained"
-                    disabled={analyzing}
+                    disabled={isBusy}
                     startIcon={<PlayArrow />}
                     onClick={() => void handleStartAnalysis()}
                   >
@@ -312,6 +504,142 @@ export function VideoKifuImportDialog({
                     playsInline
                     style={{ width: "100%", maxHeight: 280, objectFit: "contain" }}
                   />
+                </Box>
+              )}
+
+              {/* 連続録画時の検出試合セレクタ */}
+              {isMultiMatchMode && (
+                <Box sx={{ mt: 0.5 }}>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: "center", justifyContent: "space-between", mb: 0.75 }}
+                  >
+                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                      {t("battleRecord.videoImport.detectedMatchesTitle", {
+                        matchCount: matches.length,
+                      })}
+                    </Typography>
+                    {onImportBatch && selectableMatchCount > 0 && (
+                      <Button
+                        size="small"
+                        variant="text"
+                        disabled={isBusy}
+                        onClick={handleToggleAllMatches}
+                        sx={{ py: 0, minHeight: 24, fontSize: "0.75rem" }}
+                      >
+                        {allValidSelected
+                          ? t("battleRecord.videoImport.deselectAll")
+                          : t("battleRecord.videoImport.selectAll")}
+                      </Button>
+                    )}
+                  </Stack>
+
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ flexWrap: "wrap", gap: 1, maxHeight: 160, overflowY: "auto", pr: 0.5 }}
+                  >
+                    {matches.map((m, idx) => {
+                      const summary = parsedSummariesByMatch[idx];
+                      const isSelectedActive = idx === activeMatchIdx;
+                      const hasNeedsReview =
+                        Boolean(m.validationWarnings?.length) ||
+                        Boolean(summary?.reviewEvents.some((ev) => ev.needsReview));
+                      const resultChipColor =
+                        summary?.result === "win"
+                          ? "success"
+                          : summary?.result === "loss"
+                            ? "error"
+                            : "default";
+
+                      return (
+                        <Box
+                          key={m.matchIndex}
+                          onClick={() => handleSelectActiveMatch(idx)}
+                          role="button"
+                          aria-pressed={isSelectedActive}
+                          sx={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 0.75,
+                            px: 1.25,
+                            py: 0.75,
+                            borderRadius: 1.5,
+                            border: "2px solid",
+                            borderColor: isSelectedActive
+                              ? theme.palette.primary.main
+                              : theme.palette.divider,
+                            bgcolor: isSelectedActive
+                              ? alpha(theme.palette.primary.main, 0.08)
+                              : "background.paper",
+                            cursor: "pointer",
+                            transition: "border-color 0.15s, background-color 0.15s",
+                            "&:hover": {
+                              borderColor: theme.palette.primary.main,
+                            },
+                          }}
+                        >
+                          {onImportBatch && (
+                            <Checkbox
+                              size="small"
+                              checked={m.selectedForImport && summary !== null}
+                              disabled={isBusy || summary === null}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={() => handleToggleMatchSelected(idx)}
+                              sx={{ p: 0.25 }}
+                            />
+                          )}
+                          <Box>
+                            <Typography
+                              variant="caption"
+                              sx={{ fontWeight: 800, display: "block", lineHeight: 1.2 }}
+                            >
+                              {t("battleRecord.videoImport.matchNumber", { number: idx + 1 })}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ fontSize: "0.68rem", display: "block", lineHeight: 1.2 }}
+                            >
+                              {formatTimestampMs(m.startTimeSec * 1000)} -{" "}
+                              {formatTimestampMs(m.endTimeSec * 1000)}
+                            </Typography>
+                          </Box>
+
+                          {summary ? (
+                            <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                              <Chip
+                                size="small"
+                                color={resultChipColor}
+                                label={t(`battleRecord.result.${summary.result}`).toUpperCase()}
+                                sx={{ height: 20, fontSize: "0.68rem", fontWeight: 800 }}
+                              />
+                              {summary.detectedRating !== null && (
+                                <Chip
+                                  size="small"
+                                  variant="outlined"
+                                  label={`R${summary.detectedRating}`}
+                                  sx={{ height: 20, fontSize: "0.68rem", fontWeight: 700 }}
+                                />
+                              )}
+                              {hasNeedsReview && (
+                                <WarningAmberRounded color="warning" sx={{ fontSize: 16 }} />
+                              )}
+                            </Stack>
+                          ) : (
+                            <Chip
+                              size="small"
+                              color="error"
+                              variant="outlined"
+                              label={t("battleRecord.videoImport.matchFailedBadge")}
+                              sx={{ height: 20, fontSize: "0.68rem", fontWeight: 700 }}
+                            />
+                          )}
+                        </Box>
+                      );
+                    })}
+                  </Stack>
                 </Box>
               )}
 
@@ -359,13 +687,7 @@ export function VideoKifuImportDialog({
                 color="text.secondary"
                 sx={{ display: "block", mb: 0.5 }}
               >
-                {progress && progress.durationSec > 0
-                  ? t("battleRecord.videoImport.analyzing", {
-                      current: Math.round(progress.currentTimeSec),
-                      total: Math.round(progress.durationSec),
-                      turns: progress.detectedTurns,
-                    })
-                  : t("battleRecord.videoImport.initializing")}
+                {progressText}
               </Typography>
               <LinearProgress
                 variant={progress && progress.durationSec > 0 ? "determinate" : "indeterminate"}
@@ -376,13 +698,15 @@ export function VideoKifuImportDialog({
 
           {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
 
-          {validationWarnings && validationWarnings.length > 0 && (
+          {activeMatchError && <Alert severity="error">{activeMatchError}</Alert>}
+
+          {activeValidationWarnings && activeValidationWarnings.length > 0 && (
             <Alert severity="warning">
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
                 {t("battleRecord.videoImport.validationWarningTitle")}
               </Typography>
               <ul style={{ margin: 0, paddingLeft: 18 }}>
-                {validationWarnings.map((w, idx) => (
+                {activeValidationWarnings.map((w, idx) => (
                   <li key={idx}>
                     <Typography variant="caption">{w}</Typography>
                   </li>
@@ -405,8 +729,8 @@ export function VideoKifuImportDialog({
                 {t("battleRecord.videoImport.pbnLabel")}
               </Typography>
               <TextField
-                value={pbnText}
-                onChange={(e) => setPbnText(e.target.value)}
+                value={activePbnText}
+                onChange={(e) => handlePbnChange(e.target.value)}
                 multiline
                 minRows={10}
                 maxRows={16}
@@ -499,16 +823,44 @@ export function VideoKifuImportDialog({
       </DialogContent>
       <Divider />
       <DialogActions sx={{ px: 3, py: 1.5 }}>
-        <Button onClick={onClose} disabled={analyzing}>
+        <Button onClick={onClose} disabled={isBusy}>
           {t("common.cancel")}
         </Button>
-        <Button
-          variant="contained"
-          disabled={analyzing || !parsedSummary}
-          onClick={handleApplyToForm}
-        >
-          {t("battleRecord.videoImport.applyToForm")}
-        </Button>
+        {isMultiMatchMode && onImportBatch ? (
+          <>
+            <Button
+              variant="outlined"
+              disabled={isBusy || !parsedSummary}
+              onClick={handleApplyToForm}
+            >
+              {t("battleRecord.videoImport.applyCurrentToForm")}
+            </Button>
+            <Button
+              variant="contained"
+              disabled={isBusy || selectedBatchEntries.length === 0}
+              onClick={() => void handleBatchSave()}
+            >
+              {batchSaving ? (
+                <>
+                  <CircularProgress size={16} color="inherit" sx={{ mr: 1 }} />
+                  {t("battleRecord.videoImport.savingBatch")}
+                </>
+              ) : (
+                t("battleRecord.videoImport.saveBatch", {
+                  matchCount: selectedBatchEntries.length,
+                })
+              )}
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="contained"
+            disabled={isBusy || !parsedSummary}
+            onClick={handleApplyToForm}
+          >
+            {t("battleRecord.videoImport.applyToForm")}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

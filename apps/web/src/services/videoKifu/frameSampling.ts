@@ -358,7 +358,8 @@ export function analyzeVideoFrameRgba(
     }
   }
 
-  const commandTimerVisible = transitions >= 14 && darkTimerPixels >= 60;
+  const commandTimerVisible =
+    (visibleHudCount >= 1 || isCommandMenu) && transitions >= 14 && darkTimerPixels >= 60;
   const isMoveTime45 =
     commandTimerVisible &&
     matchDigit4InTimerBox(rgba, width, height, [timerX0, timerY0, timerX1, timerY1]);
@@ -528,7 +529,7 @@ export function detectResultScreenOutcome(
   rgba: Uint8ClampedArray | Uint8Array,
   width: number,
   height: number,
-): "WIN" | "LOSS" | null {
+): "WIN" | "LOST" | null {
   if (width <= 0 || height <= 0) return null;
 
   const yPlate0 = Math.round(0.86 * height);
@@ -594,7 +595,7 @@ export function detectResultScreenOutcome(
     return "WIN";
   }
   if (right.yg >= 0.12 && right.red >= 0.03 && right.yg > left.yg * 3) {
-    return "LOSS";
+    return "LOST";
   }
   return null;
 }

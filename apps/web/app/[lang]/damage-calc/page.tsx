@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import DamageCalcPage from "@/components/client/damage-calc/DamageCalcPage";
 import { BASE_URL, createLocalizedMetadata } from "@/lib/seo/metadata";
@@ -44,7 +45,7 @@ export async function generateMetadata({
   });
 }
 
-export default async function Page({
+async function DamageCalcJsonLd({
   params,
 }: {
   readonly params: Promise<{ readonly lang: string }>;
@@ -70,9 +71,15 @@ export default async function Page({
     },
   };
 
+  return <JsonLd data={webAppJsonLd} />;
+}
+
+export default function Page({ params }: { readonly params: Promise<{ readonly lang: string }> }) {
   return (
     <>
-      <JsonLd data={webAppJsonLd} />
+      <Suspense fallback={null}>
+        <DamageCalcJsonLd params={params} />
+      </Suspense>
       <DamageCalcPage />
     </>
   );

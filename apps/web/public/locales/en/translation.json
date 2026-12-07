@@ -216,7 +216,7 @@
     },
     "result": {
       "win": "Win",
-      "loss": "Loss",
+      "loss": "Lost",
       "draw": "Draw"
     },
     "order": {
@@ -289,7 +289,15 @@
       "changeFile": "Change Video",
       "startAnalysis": "Extract Kifu from Video",
       "initializing": "Initializing video decoder and analysis engine...",
+      "scanningSegments": "Scanning match boundaries... ({{current}}s / {{total}}s)",
       "analyzing": "Scanning video... ({{current}}s / {{total}}s · {{turns}} turns detected)",
+      "analyzingMatch": "Analyzing match {{match}}/{{totalMatches}}... ({{current}}s / {{total}}s · {{turns}} turns detected)",
+      "noMatchesDetected": "No battle matches were detected in this video.",
+      "detectedMatchesTitle": "Detected Matches ({{matchCount}})",
+      "matchNumber": "Match #{{number}}",
+      "matchFailedBadge": "Failed",
+      "selectAll": "Select All",
+      "deselectAll": "Deselect All",
       "pbnLabel": "PBN (Pokémon Battle Notation) Kifu Text",
       "reviewListTitle": "Timestamped Events & Review Queue",
       "reviewEmpty": "Analyze a video or edit PBN text to inspect timestamped events here.",
@@ -297,6 +305,10 @@
       "jumpToTime": "Seek video to timestamp",
       "jumpToTurn": "Jump to Turn",
       "applyToForm": "Apply to Battle Record Form",
+      "applyCurrentToForm": "Apply Current Match to Form",
+      "saveBatch": "Save Selected ({{matchCount}})",
+      "savingBatch": "Saving matches...",
+      "batchSaveSuccess": "Saved {{matchCount}} battle records and kifus.",
       "analysisFailed": "An error occurred while analyzing the video.",
       "validationWarningTitle": "Some items in the analysis need review"
     },

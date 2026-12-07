@@ -265,7 +265,7 @@ export function parsePbnToAnalysisSummary(pbnText: string): VideoKifuAnalysisSum
         if (line.startsWith("[Result ")) {
           const m = /\[Result\s+"([^"]+)"\]/i.exec(line);
           const val = m?.[1]?.toUpperCase();
-          if (val === "LOSS") result = "loss";
+          if (val === "LOST" || val === "LOSS" || val === "LOSE") result = "loss";
           else if (val === "DRAW") result = "draw";
           else if (val === "WIN") result = "win";
           continue;

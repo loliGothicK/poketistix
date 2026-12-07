@@ -35,6 +35,24 @@ const InlineMarkdownEditor = dynamic(
   { ssr: false },
 );
 import CloseIcon from "@mui/icons-material/Close";
+import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import Image from "next/image";
 import { useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useActiveTeam } from "@/hooks/useActiveTeam";
@@ -110,6 +128,125 @@ const megaPokemonByStoneId = new Map(
     .filter((p) => p.mega)
     .flatMap((p) => p.mega!.map(({ stone_id, mega_id }) => [stone_id, mega_id])),
 );
+
+const MOVE_SLOT_IDS = ["move-slot-0", "move-slot-1", "move-slot-2", "move-slot-3"] as const;
+
+export function reorderMoves(
+  moves: TrainedPokemon["moves"],
+  fromIndex: number,
+  toIndex: number,
+): TrainedPokemon["moves"] {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= moves.length ||
+    toIndex >= moves.length
+  ) {
+    return moves;
+  }
+  return arrayMove([...moves], fromIndex, toIndex) as unknown as TrainedPokemon["moves"];
+}
+
+function SortableMoveSlot({
+  id,
+  index,
+  moveId,
+  isActive,
+  onOpen,
+  onClear,
+}: {
+  readonly id: string;
+  readonly index: number;
+  readonly moveId: number | null | undefined;
+  readonly isActive: boolean;
+  readonly onOpen: (slot: number) => void;
+  readonly onClear: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>, slot: number) => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const moveInfo = moveId ? moveById.get(moveId) : null;
+
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+  });
+
+  return (
+    <Box
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
+      sx={{
+        p: 1.5,
+        cursor: "pointer",
+        borderRadius: 2,
+        py: 2,
+        pl: 1.5,
+        pr: 2.5,
+        opacity: isDragging ? 0.5 : 1,
+        bgcolor: isActive
+          ? alpha(theme.palette.primary.main, 0.1)
+          : alpha(theme.palette.action.hover, 0.05),
+        boxShadow: isDragging ? `0 8px 20px ${alpha(theme.palette.common.black, 0.16)}` : "none",
+        "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.15) },
+      }}
+      onClick={() => onOpen(index)}
+    >
+      <Stack direction="row" spacing={1} sx={{ ...flexRowCenter, justifyContent: "space-between" }}>
+        <Stack direction="row" spacing={1} sx={{ ...flexRowCenter, minWidth: 0, flexGrow: 1 }}>
+          <IconButton
+            size="small"
+            {...attributes}
+            {...listeners}
+            aria-label={t("teamBuilder.dragToReorder")}
+            onClick={(e) => e.stopPropagation()}
+            sx={{
+              cursor: isDragging ? "grabbing" : "grab",
+              color: "text.disabled",
+              touchAction: "none",
+              flexShrink: 0,
+              "&:hover": { color: "text.secondary" },
+            }}
+          >
+            <DragIndicatorRoundedIcon fontSize="small" />
+          </IconButton>
+          {moveInfo ? (
+            <>
+              <Avatar src={typeIcon(moveInfo.type)} sx={{ width: 20, height: 20, flexShrink: 0 }} />
+              <Typography sx={{ fontWeight: 500 }} noWrap>
+                {t(`moves.${moveInfo.identifier}.name`)}
+              </Typography>
+            </>
+          ) : (
+            <Typography color="text.secondary" sx={{ fontStyle: "italic", py: 0.5 }} noWrap>
+              {t("teamBuilder.selectMove", { number: index + 1 })}
+            </Typography>
+          )}
+        </Stack>
+        {moveInfo && (
+          <Tooltip title={t("teamBuilder.forgetMove")}>
+            <IconButton
+              size="small"
+              onClick={(e) => onClear(e, index)}
+              sx={{
+                color: theme.palette.divider,
+                flexShrink: 0,
+                "&:hover": {
+                  color: "error.main",
+                  bgcolor: alpha(theme.palette.error.main, 0.1),
+                },
+              }}
+            >
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Stack>
+    </Box>
+  );
+}
 
 export function Training({
   member,
@@ -304,6 +441,38 @@ export function Training({
     const newMoves = [...ongoing.moves] as typeof ongoing.moves;
     newMoves[slotIndex] = null;
     handleUpdate({ ...ongoing, moves: newMoves });
+  };
+
+  const moveSensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 5 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const handleMoveDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const fromIndex = MOVE_SLOT_IDS.indexOf(active.id as (typeof MOVE_SLOT_IDS)[number]);
+    const toIndex = MOVE_SLOT_IDS.indexOf(over.id as (typeof MOVE_SLOT_IDS)[number]);
+    if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) return;
+
+    if (activeMoveSlot !== null) {
+      if (activeMoveSlot === fromIndex) {
+        setActiveMoveSlot(toIndex);
+      } else if (fromIndex < toIndex && activeMoveSlot > fromIndex && activeMoveSlot <= toIndex) {
+        setActiveMoveSlot(activeMoveSlot - 1);
+      } else if (fromIndex > toIndex && activeMoveSlot >= toIndex && activeMoveSlot < fromIndex) {
+        setActiveMoveSlot(activeMoveSlot + 1);
+      }
+    }
+
+    handleUpdate({
+      ...ongoing,
+      moves: reorderMoves(ongoing.moves, fromIndex, toIndex),
+    });
   };
 
   return (
@@ -809,70 +978,33 @@ export function Training({
             <Divider textAlign={"left"}>
               <Typography variant="h6">{t("teamBuilder.sectionMoves")}</Typography>
             </Divider>
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
-                gap: 2,
-              }}
+            <DndContext
+              sensors={moveSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleMoveDragEnd}
             >
-              {[0, 1, 2, 3].map((index) => {
-                const currentMoveId = ongoing.moves[index];
-                const moveInfo = currentMoveId ? moveById.get(currentMoveId) : null;
-                const isActive = activeMoveSlot === index;
-
-                return (
-                  <Box
-                    key={index}
-                    sx={{
-                      p: 1.5,
-                      cursor: "pointer",
-                      borderRadius: 2,
-                      py: 2,
-                      px: 4,
-                      bgcolor: isActive
-                        ? alpha(theme.palette.primary.main, 0.1)
-                        : alpha(theme.palette.action.hover, 0.05),
-                      "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.15) },
-                    }}
-                    onClick={() => handleDrawerOpen(index)}
-                  >
-                    {moveInfo ? (
-                      <Stack
-                        direction="row"
-                        sx={{ ...flexRowCenter, justifyContent: "space-between" }}
-                      >
-                        <Stack direction="row" spacing={1} sx={flexRowCenter}>
-                          <Avatar src={typeIcon(moveInfo.type)} sx={{ width: 20, height: 20 }} />
-                          <Typography sx={{ fontWeight: 500 }}>
-                            {t(`moves.${moveInfo.identifier}.name`)}
-                          </Typography>
-                        </Stack>
-                        <Tooltip title={t("teamBuilder.forgetMove")}>
-                          <IconButton
-                            size="small"
-                            onClick={(e) => handleClearMove(e, index)}
-                            sx={{
-                              color: theme.palette.divider,
-                              "&:hover": {
-                                color: "error.main",
-                                bgcolor: alpha(theme.palette.error.main, 0.1),
-                              },
-                            }}
-                          >
-                            <CloseIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      </Stack>
-                    ) : (
-                      <Typography color="text.secondary" sx={{ fontStyle: "italic", py: 0.5 }}>
-                        {t("teamBuilder.selectMove", { number: index + 1 })}
-                      </Typography>
-                    )}
-                  </Box>
-                );
-              })}
-            </Box>
+              <SortableContext items={[...MOVE_SLOT_IDS]} strategy={rectSortingStrategy}>
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
+                    gap: 2,
+                  }}
+                >
+                  {MOVE_SLOT_IDS.map((slotId, index) => (
+                    <SortableMoveSlot
+                      key={slotId}
+                      id={slotId}
+                      index={index}
+                      moveId={ongoing.moves[index]}
+                      isActive={activeMoveSlot === index}
+                      onOpen={handleDrawerOpen}
+                      onClear={handleClearMove}
+                    />
+                  ))}
+                </Box>
+              </SortableContext>
+            </DndContext>
           </Stack>
         </Box>
 

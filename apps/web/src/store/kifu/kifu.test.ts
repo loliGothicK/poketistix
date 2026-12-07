@@ -4,7 +4,7 @@ import { parsePbnToKifuDocument } from "./kifu";
 describe("parsePbnToKifuDocument", () => {
   it("parses PBN 1.0 headers, selection, lead, turns, commands, and nested event blocks into structured JSON", () => {
     const pbn = [
-      '[PBN "1.0"]',
+      '[PBN "1.0.0"]',
       '[Regulation "M-C"]',
       '[Sheet "CTS"]',
       '[Result "WIN"]',
@@ -43,7 +43,7 @@ describe("parsePbnToKifuDocument", () => {
 
     const doc = parsePbnToKifuDocument(pbn);
 
-    expect(doc.version).toBe("1.0");
+    expect(doc.version).toBe("1.0.0");
     expect(doc.regulation).toBe("M-C");
     expect(doc.sheet).toBe("CTS");
     expect(doc.result).toBe("WIN");

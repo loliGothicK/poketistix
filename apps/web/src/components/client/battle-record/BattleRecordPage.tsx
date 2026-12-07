@@ -504,6 +504,23 @@ export default function BattleRecordPage() {
     }
   };
 
+  const syncLocalTeamIfNeeded = async (targetTeamId: string | null) => {
+    if (!targetTeamId || !localTeams.some((lt) => lt.id === targetTeamId)) return;
+    const selectedTeam =
+      allTeams.find((tm) => tm.id === targetTeamId) ??
+      localTeams.find((lt) => lt.id === targetTeamId);
+    if (!selectedTeam) return;
+    try {
+      await saveTeamsToServer([selectedTeam]);
+      setLocalTeams((prev) => prev.filter((t) => t.id !== selectedTeam.id));
+      void queryClient.invalidateQueries({ queryKey: ["teams"] });
+    } catch (teamErr) {
+      // チーム同期失敗 → バトルレコード保存も中断してエラーを伝搬させる
+      // 握りつぶすと DB の外部キー制約違反で 500 になり、サイレント失敗になる
+      throw teamErr instanceof Error ? teamErr : new Error(t("battleRecord.teamSyncFailed"));
+    }
+  };
+
   const handleRecordSubmit = async (
     draft: BattleRecordDraft,
     seasonId: string,
@@ -516,22 +533,7 @@ export default function BattleRecordPage() {
       const input = draftToInput(draft, seasonId);
 
       // ローカル限定チームの場合は、DBの外部キー制約および競合を防ぐため直列で先に同期
-      if (draft.teamId && localTeams.some((lt) => lt.id === draft.teamId)) {
-        const selectedTeam =
-          allTeams.find((tm) => tm.id === draft.teamId) ??
-          localTeams.find((lt) => lt.id === draft.teamId);
-        if (selectedTeam) {
-          try {
-            await saveTeamsToServer([selectedTeam]);
-            setLocalTeams((prev) => prev.filter((t) => t.id !== selectedTeam.id));
-            void queryClient.invalidateQueries({ queryKey: ["teams"] });
-          } catch (teamErr) {
-            // チーム同期失敗 → バトルレコード保存も中断してエラーを伝搬させる
-            // 握りつぶすと DB の外部キー制約違反で 500 になり、サイレント失敗になる
-            throw teamErr instanceof Error ? teamErr : new Error(t("battleRecord.teamSyncFailed"));
-          }
-        }
-      }
+      await syncLocalTeamIfNeeded(draft.teamId);
 
       const savedRecord = recordEditing
         ? await (async () => {
@@ -569,6 +571,60 @@ export default function BattleRecordPage() {
         severity: "error",
       });
       // ダイアログ側でエラーを表示し、下書き入力を保持させるため再throw
+      throw err;
+    } finally {
+      isSubmittingRecordRef.current = false;
+      setIsSubmittingRecord(false);
+    }
+  };
+
+  const handleBatchRecordSubmit = async (
+    items: readonly { readonly draft: BattleRecordDraft; readonly kifuPbn?: string | null }[],
+    seasonId: string,
+    onItemSaved?: (indexInBatch: number) => void,
+  ) => {
+    if (items.length === 0 || isSubmittingRecordRef.current) return;
+    isSubmittingRecordRef.current = true;
+    setIsSubmittingRecord(true);
+    try {
+      const uniqueTeamIds = new Set(items.map((it) => it.draft.teamId).filter(Boolean));
+      for (const targetTeamId of uniqueTeamIds) {
+        await syncLocalTeamIfNeeded(targetTeamId);
+      }
+
+      const seasonRegulation = seasons.find((s) => s.id === seasonId)?.ruleMark ?? null;
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i]!;
+        const input = draftToInput(item.draft, seasonId);
+        const savedRecord = await createRecord(input);
+        if (item.kifuPbn && item.kifuPbn.trim().length > 0) {
+          await saveKifuOnServer({
+            battleRecordId: savedRecord.id,
+            pbn: item.kifuPbn,
+            regulation: seasonRegulation,
+          });
+        }
+        onItemSaved?.(i);
+      }
+
+      if (seasonId !== activeSeasonId) {
+        setSelectedSeasonId(seasonId);
+      }
+
+      setRecordDialogOpen(false);
+      setRecordEditing(null);
+      setSnackbar({
+        open: true,
+        message: t("battleRecord.videoImport.batchSaveSuccess", { matchCount: items.length }),
+        severity: "success",
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setSnackbar({
+        open: true,
+        message: msg || t("battleRecord.saveFailed"),
+        severity: "error",
+      });
       throw err;
     } finally {
       isSubmittingRecordRef.current = false;
@@ -839,6 +895,7 @@ export default function BattleRecordPage() {
         seasons={seasons}
         defaultSeasonId={activeSeasonId}
         onSubmit={handleRecordSubmit}
+        onBatchSubmit={handleBatchRecordSubmit}
         submitting={isMutating || isSubmittingRecord}
       />
 

@@ -457,15 +457,15 @@ describe("BattleLogParser weather/terrain countdown on faint replacement", () =>
     fillRect(lossBuf, 0.62, 0.84, 0.86, 0.95, 200, 30, 100);
     fillRect(lossBuf, 0.64, 0.86, 0.56, 0.72, 220, 230, 60);
     fillRect(lossBuf, 0.66, 0.84, 0.74, 0.82, 200, 20, 40);
-    expect(detectResultScreenOutcome(lossBuf, w, h)).toBe("LOSS");
+    expect(detectResultScreenOutcome(lossBuf, w, h)).toBe("LOST");
   });
 
   it("extracts opponent items, abilities, and legal moves (including status moves) into BattleRecordDraft", () => {
     const pbn = [
-      '[PBN "1.0"]',
+      '[PBN "1.0.0"]',
       '[Regulation "M-C"]',
       '[Sheet "CTS"]',
-      '[Result "LOSS"]',
+      '[Result "LOST"]',
       "@select 0, 1, 3, 2",
       "@p2 0 torkoal",
       "@p2 1 trevenant",

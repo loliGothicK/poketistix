@@ -86,8 +86,8 @@ export interface VideoFrameAnalysis {
   readonly messageRoiHash: number;
   readonly abilityRoiHash: number;
   readonly targetSelectionRoiHash?: number;
-  /** 対戦終了後の左右分割 WIN / LOSE リザルト画面の検出結果（言語非依存） */
-  readonly resultScreenOutcome?: "WIN" | "LOSS" | null;
+  /** 対戦終了後の左右分割 WIN / LOST リザルト画面の検出結果（言語非依存） */
+  readonly resultScreenOutcome?: "WIN" | "LOST" | null;
   /** 試合後のリザルトカード（レート表示領域）が画面に出ているか */
   readonly resultRatingBoxVisible?: boolean;
   readonly resultRatingRoiHash?: number;
@@ -114,6 +114,29 @@ export interface VideoAnalysisProgress {
   readonly sampledFrames: number;
   readonly detectedTurns: number;
   readonly currentPhase: VideoScreenPhase;
+  readonly stage?: "scanning" | "analyzing";
+  readonly matchIndex?: number;
+  readonly totalMatches?: number;
+}
+
+export interface VideoMatchSegment {
+  readonly matchIndex: number;
+  readonly startTimeSec: number;
+  readonly endTimeSec: number;
+  readonly hasTeamPreview: boolean;
+}
+
+export interface VideoMatchAnalysisItem {
+  readonly segment: VideoMatchSegment;
+  readonly summary: VideoKifuAnalysisSummary | null;
+  readonly error: string | null;
+}
+
+export interface DetectVideoMatchSegmentsOptions {
+  /** スキャン間隔（秒）。デフォルトは 2.0 秒 */
+  readonly scanStepSec?: number;
+  readonly onProgress?: (progress: VideoAnalysisProgress) => void;
+  readonly signal?: AbortSignal;
 }
 
 export interface VideoKifuAnalysisSummary {
@@ -157,19 +180,28 @@ export interface VideoFrameSource {
   seek(timeSec: number): Promise<void>;
   captureFrame(): Promise<VideoFrameCaptured>;
   recognizeRoiText(rect: NormalizedRect, hint: RoiOcrHint): Promise<string | null>;
-  prefetchSchedule?(upcomingTimesSec: readonly number[]): void;
+  prefetchSchedule?(
+    upcomingTimesSec: readonly number[],
+    options?: { readonly skipSpeculativeOcr?: boolean },
+  ): void;
   dispose?(): Promise<void> | void;
 }
 
 export interface VideoKifuAnalyzerOptions {
   readonly myTeam: readonly TrainedPokemon[];
   readonly dictionaries: ChampionsEntityDictionaries;
-  /** レギュレーション識別子（デフォルト: "M-C"） */
+  /** レギュレーション識別子（省略時は `@poketistix/data` の最新レギュレーション） */
   readonly regulation?: string;
   /** 動画のゲーム言語を明示指定する場合（未指定時は frameSource.detectedLanguage または日英自動） */
   readonly language?: DetectedVideoLanguage;
   /** サンプリング間隔（秒）。デフォルトは 1.0 秒 */
   readonly sampleStepSec?: number;
+  /** 解析開始時刻（秒）。省略時は 0 */
+  readonly startTimeSec?: number;
+  /** 解析終了時刻（秒）。省略時は動画末尾 */
+  readonly endTimeSec?: number;
+  /** 連続試合の区間検出スキャン間隔（秒）。デフォルトは 2.0 秒 */
+  readonly scanStepSec?: number;
   readonly onProgress?: (progress: VideoAnalysisProgress) => void;
   readonly signal?: AbortSignal;
 }

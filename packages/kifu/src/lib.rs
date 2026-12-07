@@ -167,7 +167,7 @@ pub enum MatchOutcome {
     Unknown,
     #[serde(rename = "WIN")]
     P1Win,
-    #[serde(rename = "LOSS")]
+    #[serde(rename = "LOST", alias = "LOSS")]
     P2Win,
     #[serde(rename = "DRAW")]
     Draw,

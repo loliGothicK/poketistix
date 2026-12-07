@@ -1,5 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { REGULATIONS } from "@poketistix/data";
+
+const LATEST_REGULATION = REGULATIONS[REGULATIONS.length - 1]!;
 
 export interface VideoTestCaseMeta {
   readonly videoPath: string;
@@ -56,7 +59,7 @@ export function loadAllFixtureCases(): readonly VideoFixtureCase[] {
         dirPath: caseDir,
         videoPath: meta.videoPath,
         pokepaste,
-        regulation: meta.regulation ?? "M-C",
+        regulation: meta.regulation ?? LATEST_REGULATION,
         maxDurationSec: meta.maxDurationSec ?? 120,
         truthPbn,
       });

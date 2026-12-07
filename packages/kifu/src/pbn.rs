@@ -10,13 +10,15 @@ use crate::{
 use pkmn_meta::Regulation;
 use std::fmt::Write;
 
+pub const PBN_VERSION: &str = "1.0.0";
+
 impl BattleKifu {
     /// `BattleKifu` を人間可読な PBN (Pokémon Battle Notation) テキストへ変換する
     pub fn to_pbn(&self) -> String {
         let mut out = String::with_capacity(2048);
 
         // 1. Headers
-        let _ = writeln!(out, "[PBN \"1.0\"]");
+        let _ = writeln!(out, "[PBN \"{PBN_VERSION}\"]");
         let reg_str = match self.regulation {
             Regulation::MA => "M-A",
             Regulation::MB => "M-B",
@@ -32,7 +34,7 @@ impl BattleKifu {
         let _ = writeln!(out, "[Sheet \"{sheet_str}\"]");
         let res_str = match self.result {
             MatchOutcome::P1Win => "WIN",
-            MatchOutcome::P2Win => "LOSS",
+            MatchOutcome::P2Win => "LOST",
             MatchOutcome::Draw => "DRAW",
             MatchOutcome::Unknown => "UNKNOWN",
         };
@@ -254,7 +256,7 @@ impl BattleKifu {
                         "result" => {
                             result = match val.to_uppercase().as_str() {
                                 "WIN" | "P1WIN" => MatchOutcome::P1Win,
-                                "LOSS" | "LOSE" | "P2WIN" => MatchOutcome::P2Win,
+                                "LOST" | "LOSS" | "LOSE" | "P2WIN" => MatchOutcome::P2Win,
                                 "DRAW" | "TIE" => MatchOutcome::Draw,
                                 _ => MatchOutcome::Unknown,
                             };

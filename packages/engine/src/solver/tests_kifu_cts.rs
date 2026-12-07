@@ -1072,7 +1072,7 @@ fn test_pbn_and_pkf_binary_base64url_lossless_roundtrip() {
 
     // 1. PBN テキスト双方向変換の検証
     let pbn_text = kifu.to_pbn();
-    assert!(pbn_text.contains("[PBN \"1.0\"]"));
+    assert!(pbn_text.contains("[PBN \"1.0.0\"]"));
     assert!(pbn_text.contains("[Sheet \"CTS\"]"));
     assert!(pbn_text.contains("[Result \"WIN\"]"));
     assert!(pbn_text.contains("@turn 1 @t=12500ms @eval=64.2%"));

@@ -138,7 +138,7 @@ export function YourTeamSelector({ myTeam, selection, onChange, format }: YourTe
               >
                 <Image
                   src={`/pokemon/${member.identifier}.png`}
-                  alt={member.identifier}
+                  alt={t(`pokemon.${member.identifier}.name`)}
                   width={44}
                   height={44}
                 />

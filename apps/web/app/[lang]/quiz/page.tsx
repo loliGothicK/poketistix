@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { QuizApp } from "@/components/client/quiz/QuizApp";
 import { Box } from "@mui/material";
@@ -42,11 +43,7 @@ export async function generateMetadata({
   });
 }
 
-export default async function QuizPage({
-  params,
-}: {
-  readonly params: Promise<{ readonly lang: string }>;
-}) {
+async function QuizJsonLd({ params }: { readonly params: Promise<{ readonly lang: string }> }) {
   const { lang } = await params;
 
   const quizJsonLd = {
@@ -71,9 +68,19 @@ export default async function QuizPage({
     },
   };
 
+  return <JsonLd data={quizJsonLd} />;
+}
+
+export default function QuizPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly lang: string }>;
+}) {
   return (
     <Box style={{ minHeight: "100vh", padding: "2rem 0" }}>
-      <JsonLd data={quizJsonLd} />
+      <Suspense fallback={null}>
+        <QuizJsonLd params={params} />
+      </Suspense>
       <QuizApp initialQuestions={allQuizzes} />
     </Box>
   );

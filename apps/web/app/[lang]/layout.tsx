@@ -65,10 +65,14 @@ export async function generateMetadata({
         "x-default": `${BASE_URL}/en`,
       },
     },
+    other: {
+      google: "notranslate",
+    },
   };
 }
 
 import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
+import { DomMutationGuard } from "@/components/client/DomMutationGuard";
 import { SuppressCancelation } from "@/components/client/SuppressCancelation";
 import { LangParamHydrator } from "@/components/client/LangParamHydrator";
 import { getAnnouncementNotifications } from "@/lib/notifications";
@@ -94,10 +98,11 @@ export default function RootLayout({
   };
 
   return (
-    <html suppressHydrationWarning>
+    <html translate="no" suppressHydrationWarning>
       <body>
         <InitColorSchemeScript />
         <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+        <DomMutationGuard />
         <SuppressCancelation />
         <AppRouterCacheProvider>
           <ContentLayoutProvider>

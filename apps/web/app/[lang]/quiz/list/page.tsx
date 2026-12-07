@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Box } from "@mui/material";
 import { allQuizzes } from "content-collections";
@@ -40,7 +41,7 @@ export async function generateMetadata({
   });
 }
 
-export default async function QuizListPage({
+async function QuizListContent({
   params,
 }: {
   readonly params: Promise<{ readonly lang: string }>;
@@ -65,9 +66,23 @@ export default async function QuizListPage({
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", py: 4 }}>
+    <>
       <JsonLd data={jsonLd} />
       <QuizList questions={questions} />
+    </>
+  );
+}
+
+export default function QuizListPage({
+  params,
+}: {
+  readonly params: Promise<{ readonly lang: string }>;
+}) {
+  return (
+    <Box sx={{ minHeight: "100vh", py: 4 }}>
+      <Suspense fallback={null}>
+        <QuizListContent params={params} />
+      </Suspense>
     </Box>
   );
 }

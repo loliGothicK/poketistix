@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { withSpan } from "@/lib/otel";
+import { REGULATIONS } from "@poketistix/data";
+import { PBN_VERSION } from "@/store/kifu/kifu";
 import { abilityById } from "@/data/abilities";
 import { itemById } from "@/data/items";
 import { moveById } from "@/data/moves";
@@ -13,12 +15,16 @@ import { approxFind, fuzzyMatchEntity, normalizeOcrToken } from "@/services/ocrT
 import type {
   AnalyzeBattleVideoOptions,
   NormalizedRect,
+  VideoAnalysisProgress,
   VideoFrameSource,
   VideoKifuAnalysisSummary,
   VideoKifuAnalyzerOptions,
+  VideoMatchAnalysisItem,
+  VideoMatchSegment,
 } from "./types";
 import { DEFAULT_CHAMPIONS_ROI_LAYOUT, from1080p } from "./roiLayout";
 import { analyzeVideoFrameRgba, computeRoiLumaHash } from "./frameSampling";
+import { detectVideoMatchSegments } from "./matchSegmentation";
 import {
   matchPokemonSpriteFromRgba,
   resolveSpeciesFromTypes,
@@ -35,20 +41,38 @@ import { HtmlVideoFrameSource } from "./htmlVideoSource";
 import { isLeft } from "fp-ts/lib/Either";
 import { sanitizeAndValidateBattleLog } from "./pbnSanitizer";
 
+const LATEST_REGULATION = REGULATIONS[REGULATIONS.length - 1]!;
+
 export class VideoKifuAnalyzer {
   constructor(private readonly options: VideoKifuAnalyzerOptions) {}
 
-  async analyze(frameSource: VideoFrameSource): Promise<VideoKifuAnalysisSummary> {
+  async analyze(
+    frameSource: VideoFrameSource,
+    range?: {
+      readonly startTimeSec?: number;
+      readonly endTimeSec?: number;
+      readonly onProgress?: (progress: VideoAnalysisProgress) => void;
+    },
+  ): Promise<VideoKifuAnalysisSummary> {
     const {
       myTeam,
       dictionaries,
-      regulation = "M-C",
+      regulation = LATEST_REGULATION,
       sampleStepSec = 1.0,
       onProgress,
       signal,
     } = this.options;
 
     const durationSec = frameSource.durationSec;
+    const startSec = Math.max(
+      0,
+      Math.min(durationSec, range?.startTimeSec ?? this.options.startTimeSec ?? 0),
+    );
+    const endSec = Math.max(
+      startSec,
+      Math.min(durationSec, range?.endTimeSec ?? this.options.endTimeSec ?? durationSec),
+    );
+    const reportProgress = range?.onProgress ?? onProgress;
 
     // P1 チーム検索用ヘルパー（登録パーティの identifier / slug と照合）
     const findMyTeamIndex = (text: string): number => {
@@ -308,7 +332,7 @@ export class VideoKifuAnalyzer {
     let prevTargetHash = 0;
     let prevResultRatingHash = 0;
     let sampledFrames = 0;
-    let matchResult: "WIN" | "LOSS" | "UNKNOWN" = "UNKNOWN";
+    let matchResult: "WIN" | "LOST" | "UNKNOWN" = "UNKNOWN";
     let detectedRating: number | null = null;
     const turnSlotMoveIndices: Record<"p1a" | "p1b", Set<number>> = {
       p1a: new Set<number>(),
@@ -319,8 +343,15 @@ export class VideoKifuAnalyzer {
       p1b: null,
     };
 
-    onProgress?.({
-      currentTimeSec: 0,
+    const scheduleWithinRange = (times: readonly number[]) => {
+      const bounded = times.filter((t) => t <= endSec);
+      if (bounded.length > 0) {
+        frameSource.prefetchSchedule?.(bounded);
+      }
+    };
+
+    reportProgress?.({
+      currentTimeSec: startSec,
       durationSec,
       sampledFrames: 0,
       detectedTurns: 0,
@@ -328,15 +359,20 @@ export class VideoKifuAnalyzer {
     });
 
     // 初回の先読みスケジュールを投入
-    frameSource.prefetchSchedule?.([0, sampleStepSec, sampleStepSec * 2, sampleStepSec * 3]);
+    scheduleWithinRange([
+      startSec,
+      startSec + sampleStepSec,
+      startSec + sampleStepSec * 2,
+      startSec + sampleStepSec * 3,
+    ]);
 
-    for (let tSec = 0; tSec <= durationSec; tSec += sampleStepSec) {
+    for (let tSec = startSec; tSec <= endSec; tSec += sampleStepSec) {
       if (signal?.aborted) {
         throw new Error("Video analysis aborted");
       }
 
       // 次の3ステップ分を裏の <video> プールで並列シーク＆投機的OCR開始させる
-      frameSource.prefetchSchedule?.([
+      scheduleWithinRange([
         tSec + sampleStepSec,
         tSec + sampleStepSec * 2,
         tSec + sampleStepSec * 3,
@@ -345,7 +381,7 @@ export class VideoKifuAnalyzer {
       await frameSource.seek(tSec);
       const captured = await frameSource.captureFrame();
       // 次のステップのプリフェッチ枠が1つ空いたので即補充
-      frameSource.prefetchSchedule?.([
+      scheduleWithinRange([
         tSec + sampleStepSec,
         tSec + sampleStepSec * 2,
         tSec + sampleStepSec * 3,
@@ -361,7 +397,7 @@ export class VideoKifuAnalyzer {
       );
       sampledFrames += 1;
 
-      onProgress?.({
+      reportProgress?.({
         currentTimeSec: tSec,
         durationSec,
         sampledFrames,
@@ -587,7 +623,7 @@ export class VideoKifuAnalyzer {
       const canStartTurn =
         (frame.isMoveTime45 || isSubsequentCommandStart) &&
         timestampMs - lastTurnStartMs >= MIN_TURN_GAP_MS &&
-        (logParser.hasLead || tSec >= 45);
+        (logParser.hasLead || tSec - startSec >= 45);
 
       if (canStartTurn) {
         lastTurnStartMs = timestampMs;
@@ -967,7 +1003,7 @@ export class VideoKifuAnalyzer {
               approxFind(normMsg, normalizeOcrToken("勝負に負けた")).score >= 0.75 ||
               approxFind(normMsg, normalizeOcrToken("目の前が真っ暗になった")).score >= 0.75
             ) {
-              matchResult = "LOSS";
+              matchResult = "LOST";
             }
 
             if (!isMenuPrompt) {
@@ -987,7 +1023,7 @@ export class VideoKifuAnalyzer {
       if (logParser.hasLead) {
         if (frame.resultScreenOutcome === "WIN") {
           resultScreenWinVotes++;
-        } else if (frame.resultScreenOutcome === "LOSS") {
+        } else if (frame.resultScreenOutcome === "LOST") {
           resultScreenLossVotes++;
         }
 
@@ -1018,7 +1054,7 @@ export class VideoKifuAnalyzer {
         }
       }
 
-      onProgress?.({
+      reportProgress?.({
         currentTimeSec: tSec,
         durationSec,
         sampledFrames,
@@ -1027,7 +1063,7 @@ export class VideoKifuAnalyzer {
       });
     }
 
-    flushPendingDamages(durationSec * 1000);
+    flushPendingDamages(Math.round(endSec * 1000));
 
     // P1選出:
     // 1フレーム内で 1..4 が高信頼で揃った最新の確定選出 (lastCompleteSelection) を最優先する
@@ -1094,24 +1130,24 @@ export class VideoKifuAnalyzer {
       if (resultScreenWinVotes > resultScreenLossVotes) {
         matchResult = "WIN";
       } else if (resultScreenLossVotes > resultScreenWinVotes) {
-        matchResult = "LOSS";
+        matchResult = "LOST";
       }
     } else if (logParser.getBattleEndReason() === "opp-timeout") {
       matchResult = "WIN";
     } else if (logParser.getBattleEndReason() === "own-timeout") {
-      matchResult = "LOSS";
+      matchResult = "LOST";
     } else if (logParser.hasForfeit()) {
       matchResult = "UNKNOWN";
     } else if (matchResult === "UNKNOWN") {
       const p2AllZero = prevHpBars[2] === 0 && prevHpBars[3] === 0;
       const p1AllZero = prevHpBars[0] === 0 && prevHpBars[1] === 0;
       if (p2AllZero && !p1AllZero) matchResult = "WIN";
-      else if (p1AllZero && !p2AllZero) matchResult = "LOSS";
+      else if (p1AllZero && !p2AllZero) matchResult = "LOST";
     }
 
     // PBN テキストの組み立て（レートは PBN 仕様外のため PBN 本文には含めず summary.detectedRating のみで返す）
     const pbnLines: string[] = [
-      '[PBN "1.0"]',
+      `[PBN "${PBN_VERSION}"]`,
       `[Regulation "${regulation}"]`,
       '[Sheet "CTS"]',
       `[Result "${matchResult}"]`,
@@ -1164,6 +1200,120 @@ export class VideoKifuAnalyzer {
       totalSampledFrames: sampledFrames,
     };
   }
+
+  /**
+   * 連続した複数試合が含まれる録画から試合区間を自動検出し（または指定区間を受け取り）、
+   * 各試合を独立したセッションとして順番に解析する。
+   * 途中の1試合で検証エラーが発生しても他試合の解析は継続し、試合単位で結果・エラーを返す。
+   */
+  async analyzeMatches(
+    frameSource: VideoFrameSource,
+    segments?: readonly VideoMatchSegment[],
+  ): Promise<readonly VideoMatchAnalysisItem[]> {
+    const resolvedSegments =
+      segments ??
+      (await detectVideoMatchSegments(frameSource, {
+        scanStepSec: this.options.scanStepSec,
+        onProgress: this.options.onProgress,
+        signal: this.options.signal,
+      }));
+
+    if (resolvedSegments.length === 0) return [];
+
+    const results: VideoMatchAnalysisItem[] = [];
+    const totalMatches = resolvedSegments.length;
+
+    for (const seg of resolvedSegments) {
+      if (this.options.signal?.aborted) {
+        throw new Error("Video analysis aborted");
+      }
+
+      try {
+        const summary = await this.analyze(frameSource, {
+          startTimeSec: seg.startTimeSec,
+          endTimeSec: seg.endTimeSec,
+          onProgress: (p) =>
+            this.options.onProgress?.({
+              ...p,
+              stage: "analyzing",
+              matchIndex: seg.matchIndex,
+              totalMatches,
+            }),
+        });
+        results.push({ segment: seg, summary, error: null });
+      } catch (err: unknown) {
+        if (this.options.signal?.aborted) {
+          throw err;
+        }
+        const message = err instanceof Error ? err.message : String(err);
+        results.push({ segment: seg, summary: null, error: message });
+      }
+    }
+
+    return results;
+  }
+}
+
+/**
+ * ローカル動画ファイルから連続する全試合を自動分割・解析し、
+ * 試合ごとの `VideoMatchAnalysisItem` 配列を返す。
+ */
+export async function analyzeBattleVideoMatches(
+  options: AnalyzeBattleVideoOptions,
+): Promise<readonly VideoMatchAnalysisItem[]> {
+  return withSpan("ui.kifu.analyze-video-matches", async (span) => {
+    span.setAttribute("video.file_size_bytes", options.file.size);
+    span.setAttribute("video.sample_step_sec", options.sampleStepSec ?? 1.0);
+    span.setAttribute("video.scan_step_sec", options.scanStepSec ?? 2.0);
+
+    const frameSource = new HtmlVideoFrameSource(
+      options.file,
+      options.ocrProvider,
+      options.language,
+    );
+    await frameSource.init();
+    if (frameSource.detectedLanguage) {
+      span.setAttribute("video.detected_language", frameSource.detectedLanguage);
+    }
+
+    try {
+      const analyzer = new VideoKifuAnalyzer(options);
+      const items = await analyzer.analyzeMatches(frameSource);
+      const succeeded = items.filter((it) => it.summary !== null).length;
+      const failedItems = items.filter((it) => it.error !== null);
+
+      span.setAttribute("video.detected_match_count", items.length);
+      span.setAttribute("video.succeeded_match_count", succeeded);
+      span.setAttribute("video.failed_match_count", failedItems.length);
+
+      for (const failed of failedItems) {
+        Sentry.captureException(new Error(failed.error ?? "Match analysis failed"), {
+          extra: {
+            fileName: options.file.name,
+            fileSize: options.file.size,
+            matchIndex: failed.segment.matchIndex,
+            startTimeSec: failed.segment.startTimeSec,
+            endTimeSec: failed.segment.endTimeSec,
+          },
+        });
+      }
+
+      return items;
+    } catch (err) {
+      if (!options.signal?.aborted) {
+        span.setAttribute("error", true);
+        Sentry.captureException(err, {
+          extra: {
+            fileName: options.file.name,
+            fileSize: options.file.size,
+          },
+        });
+      }
+      throw err;
+    } finally {
+      await frameSource.dispose();
+    }
+  });
 }
 
 /**

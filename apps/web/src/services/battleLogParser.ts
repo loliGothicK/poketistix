@@ -4469,7 +4469,7 @@ export class BattleLogParser {
    * 先発スロットおよび技の所有者を解決・補正する。
    */
   finalizeLeadAndSlots(p1Selection: readonly number[], _p2Roster?: readonly string[]): void {
-    if (this.turns.length === 0) return;
+    if (this.turns.length === 0 && this.leadEvents.length === 0) return;
 
     // 1. 画面上で実際に検出された先発ポケモン (leadEvents / slots) を最優先
     const p1aEv = this.leadEvents.find((e) => e.verb === "switch" && e.args[0] === "p1a");
@@ -4521,6 +4521,7 @@ export class BattleLogParser {
       }
     }
     this.p1Selection = reconciledSelection;
+    if (this.turns.length === 0) return;
 
     // 3. 相手側の先発（画面上で実際に観測された相手ポケモンのみ）
     const observedOppList = Array.from(this.observedOppSlugs);

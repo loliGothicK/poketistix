@@ -1,5 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { PokemonPanel } from "./PokemonPanel";
 import { ThemeProvider, createTheme } from "@mui/material";
 import type { PokemonPanelState } from "./useDamageCalcPage";
@@ -27,6 +28,8 @@ const resources = {
         speed: "Spe",
         conditions: "Conditions",
         status: "Status",
+        ev: "EV",
+        rank: "Rank",
         reflect: "Reflect",
         lightScreen: "Light Screen",
         auroraVeil: "Aurora Veil",
@@ -187,5 +190,98 @@ describe("PokemonPanel UI Conditions", () => {
   it("renders 'Load from Box' button", () => {
     renderPanel();
     expect(screen.getByRole("button", { name: /Load from Box/i })).toBeDefined();
+  });
+});
+
+function StatefulPokemonPanel({ initial }: { readonly initial: PokemonPanelState }) {
+  const [state, setState] = useState(initial);
+  const theme = createTheme();
+  return (
+    <I18nextProvider i18n={i18n}>
+      <ThemeProvider theme={theme}>
+        <PokemonPanel
+          label="Attacker"
+          role="attacker"
+          value={state}
+          onChange={setState}
+          activeMove={state.move}
+          isDoubles={false}
+        />
+      </ThemeProvider>
+    </I18nextProvider>
+  );
+}
+
+describe("PokemonPanel EV spinner long-press and formatting", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("increments EV by 1 on a single pointer press + click without double-incrementing", () => {
+    render(<StatefulPokemonPanel initial={{ ...defaultPanel, move: "shadow-ball", evSpa: 10 }} />);
+
+    const evInput = screen.getByLabelText("EV") as HTMLInputElement;
+    const increaseBtn = screen.getAllByRole("button", { name: "Increase" })[0];
+
+    fireEvent.pointerDown(increaseBtn, { pointerType: "mouse", button: 0 });
+    fireEvent.pointerUp(increaseBtn);
+    fireEvent.click(increaseBtn);
+
+    expect(evInput.value).toBe("11");
+  });
+
+  it("continuously increments and decrements EV while holding spinner buttons and clamps at 0 and 32", () => {
+    vi.useFakeTimers();
+    render(<StatefulPokemonPanel initial={{ ...defaultPanel, move: "shadow-ball", evSpa: 28 }} />);
+
+    const evInput = screen.getByLabelText("EV") as HTMLInputElement;
+    const increaseBtn = screen.getAllByRole("button", { name: "Increase" })[0];
+    const decreaseBtn = screen.getAllByRole("button", { name: "Decrease" })[0];
+
+    // Hold increase: +1 immediately (29), then after 350ms delay + 60ms ticks reaches 32 and clamps
+    fireEvent.pointerDown(increaseBtn, { pointerType: "mouse", button: 0 });
+    expect(evInput.value).toBe("29");
+
+    act(() => {
+      vi.advanceTimersByTime(350 + 60 * 5);
+    });
+    expect(evInput.value).toBe("32");
+
+    // Release on window (simulating release after button becomes disabled at 32)
+    fireEvent.pointerUp(window);
+
+    // Hold decrease: -1 immediately (31), then ticks down
+    fireEvent.pointerDown(decreaseBtn, { pointerType: "mouse", button: 0 });
+    expect(evInput.value).toBe("31");
+
+    act(() => {
+      vi.advanceTimersByTime(350 + 60 * 3);
+    });
+    expect(evInput.value).toBe("28");
+
+    fireEvent.pointerUp(decreaseBtn);
+
+    // Advancing timers further does not change value after release
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(evInput.value).toBe("28");
+  });
+
+  it("supports ArrowUp and ArrowDown keys on the EV input and displays 32+ with boosted nature", () => {
+    render(
+      <StatefulPokemonPanel
+        initial={{ ...defaultPanel, move: "shadow-ball", evSpa: 31, natures: { spa: 1.1 } }}
+      />,
+    );
+
+    const evInput = screen.getByLabelText("EV") as HTMLInputElement;
+    expect(evInput.value).toBe("31+");
+
+    fireEvent.keyDown(evInput, { key: "ArrowUp" });
+    expect(evInput.value).toBe("32+");
+
+    fireEvent.keyDown(evInput, { key: "ArrowDown" });
+    expect(evInput.value).toBe("31+");
   });
 });

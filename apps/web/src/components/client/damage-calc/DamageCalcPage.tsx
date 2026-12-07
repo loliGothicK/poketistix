@@ -18,7 +18,7 @@ import type { Weather, Terrain } from "@/lib/damage";
 import { SurfaceCard } from "@/components/common/SurfaceCard";
 import { flexRowCenter } from "@/theme/sx";
 import { PokemonPanel } from "./PokemonPanel";
-import { ResultPanel } from "./ResultPanel";
+import { ResultDock, ResultPanel } from "./ResultPanel";
 import { useDamageCalcPage } from "./useDamageCalcPage";
 import { MobileDamageCalcLayout } from "./MobileDamageCalcLayout";
 
@@ -200,180 +200,227 @@ export default function DamageCalcPage() {
     );
   }
 
-  // ── Desktop layout (md+) – unchanged ────────────────────────────────────
+  // ── Desktop (lg+: split pane) & Tablet / iPad (md: floating bottom ResultDock) ──
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1536, mx: "auto" }}>
-      {/* Title + Singles/Doubles toggle */}
-      <Stack direction="row" sx={{ ...flexRowCenter, mb: 3, gap: 2, flexWrap: "wrap" }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, flexGrow: 1 }}>
-          {t("damageCalc.title")}
-        </Typography>
-        <ButtonGroup variant="outlined" size="small" disableElevation>
-          <Button
-            variant={!isDoubles ? "contained" : "outlined"}
-            onClick={() => setIsDoubles(false)}
-          >
-            {t("damageCalc.singles")}
-          </Button>
-          <Button variant={isDoubles ? "contained" : "outlined"} onClick={() => setIsDoubles(true)}>
-            {t("damageCalc.doubles")}
-          </Button>
-        </ButtonGroup>
-      </Stack>
-
+    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "calc(100dvh - 68px)" }}>
       <Box
         sx={{
-          display: "flex",
-          flexDirection: { xs: "column", lg: "row" },
-          gap: 3,
-          alignItems: "flex-start",
+          flexGrow: 1,
+          p: { xs: 2, md: 2.5 },
+          maxWidth: 1536,
+          width: "100%",
+          mx: "auto",
         }}
       >
-        {/* ── Left Column: Inputs ── */}
-        <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
-          {/* Attacker / Defender panels */}
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", xl: "1fr 1fr" }, gap: 3 }}>
-            <PokemonPanel
-              label={t("damageCalc.attacker")}
-              role="attacker"
-              value={attacker}
-              onChange={setAttacker}
-              activeMove={attacker.move}
-              isDoubles={isDoubles}
-              sx={{ borderColor: attackerBorder, bgcolor: attackerBg }}
-            />
-            <PokemonPanel
-              label={t("damageCalc.defender")}
-              role="defender"
-              value={defender}
-              onChange={setDefender}
-              activeMove={attacker.move}
-              isDoubles={isDoubles}
-              screens={screens}
-              onScreensChange={setScreens}
-              sx={{ borderColor: defenderBorder, bgcolor: defenderBg }}
-            />
-          </Box>
-
-          {/* Field Conditions */}
-          <SurfaceCard sx={{ px: 6, py: 3, mb: 3 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
-              {t("damageCalc.field")}
-            </Typography>
-
-            <Stack
-              direction={{ xs: "column", md: "row" }}
-              spacing={2}
-              sx={{ alignItems: "flex-start" }}
+        {/* Title + Singles/Doubles toggle */}
+        <Stack direction="row" sx={{ ...flexRowCenter, mb: 2.5, gap: 2, flexWrap: "wrap" }}>
+          <Typography variant="h5" sx={{ fontWeight: 700, flexGrow: 1 }}>
+            {t("damageCalc.title")}
+          </Typography>
+          <ButtonGroup variant="outlined" size="small" disableElevation>
+            <Button
+              variant={!isDoubles ? "contained" : "outlined"}
+              onClick={() => setIsDoubles(false)}
             >
-              {/* Weather */}
-              <Box>
-                <Typography
-                  variant="caption"
-                  sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
-                >
-                  {t("damageCalc.weather")}
-                </Typography>
-                <ToggleButtonGroup
-                  value={weather === "none" ? null : weather}
-                  exclusive
-                  onChange={(_, v) => {
-                    setWeather(v === null ? "none" : (v as Weather));
-                  }}
-                  size="small"
-                  sx={{ flexWrap: "wrap", gap: 0.5 }}
-                >
-                  {weatherOptions.map((opt) => (
-                    <ToggleButton
-                      key={opt.value}
-                      value={opt.value}
-                      sx={activeColorSx(WEATHER_COLORS[opt.value], weather === opt.value)}
-                    >
-                      {opt.label}
-                    </ToggleButton>
-                  ))}
-                </ToggleButtonGroup>
-              </Box>
+              {t("damageCalc.singles")}
+            </Button>
+            <Button
+              variant={isDoubles ? "contained" : "outlined"}
+              onClick={() => setIsDoubles(true)}
+            >
+              {t("damageCalc.doubles")}
+            </Button>
+          </ButtonGroup>
+        </Stack>
 
-              {/* Terrain */}
-              <Box>
-                <Typography
-                  variant="caption"
-                  sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
-                >
-                  {t("damageCalc.terrain")}
-                </Typography>
-                <ToggleButtonGroup
-                  value={terrain === "none" ? null : terrain}
-                  exclusive
-                  onChange={(_, v) => {
-                    setTerrain(v === null ? "none" : (v as Terrain));
-                  }}
-                  size="small"
-                  sx={{ flexWrap: "wrap", gap: 0.5 }}
-                >
-                  {terrainOptions.map((opt) => (
-                    <ToggleButton
-                      key={opt.value}
-                      value={opt.value}
-                      sx={activeColorSx(TERRAIN_COLORS[opt.value], terrain === opt.value)}
-                    >
-                      {opt.label}
-                    </ToggleButton>
-                  ))}
-                </ToggleButtonGroup>
-              </Box>
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", lg: "row" },
+            gap: 2.5,
+            alignItems: "flex-start",
+          }}
+        >
+          {/* ── Left Column: Inputs (Attacker / Defender + Field Conditions) ── */}
+          <Box
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              width: "100%",
+              display: "flex",
+              flexDirection: "column",
+              gap: 2.5,
+            }}
+          >
+            {/* Attacker / Defender panels */}
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: { xs: "1fr", xl: "1fr 1fr" },
+                gap: 2,
+              }}
+            >
+              <PokemonPanel
+                label={t("damageCalc.attacker")}
+                role="attacker"
+                value={attacker}
+                onChange={setAttacker}
+                activeMove={attacker.move}
+                isDoubles={isDoubles}
+                sx={{ borderColor: attackerBorder, bgcolor: attackerBg }}
+              />
+              <PokemonPanel
+                label={t("damageCalc.defender")}
+                role="defender"
+                value={defender}
+                onChange={setDefender}
+                activeMove={attacker.move}
+                isDoubles={isDoubles}
+                screens={screens}
+                onScreensChange={setScreens}
+                sx={{ borderColor: defenderBorder, bgcolor: defenderBg }}
+              />
+            </Box>
 
-              {/* Field Effects — same height as weather/terrain via ToggleButton rows */}
-              <Box>
-                <Typography
-                  variant="caption"
-                  sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
-                >
-                  {t("damageCalc.fieldEffects")}
-                </Typography>
-                <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap" }}>
-                  {fieldEffectOptions.map((opt) => {
-                    const color = FIELD_EFFECT_COLORS[opt.key];
-                    return (
+            {/* Field Conditions */}
+            <SurfaceCard sx={{ px: { xs: 2, md: 3 }, py: 2.5 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
+                {t("damageCalc.field")}
+              </Typography>
+
+              <Stack
+                direction={{ xs: "column", md: "row" }}
+                spacing={2}
+                sx={{ alignItems: "flex-start", flexWrap: "wrap" }}
+              >
+                {/* Weather */}
+                <Box>
+                  <Typography
+                    variant="caption"
+                    sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
+                  >
+                    {t("damageCalc.weather")}
+                  </Typography>
+                  <ToggleButtonGroup
+                    value={weather === "none" ? null : weather}
+                    exclusive
+                    onChange={(_, v) => {
+                      setWeather(v === null ? "none" : (v as Weather));
+                    }}
+                    size="small"
+                    sx={{ flexWrap: "wrap", gap: 0.5 }}
+                  >
+                    {weatherOptions.map((opt) => (
                       <ToggleButton
-                        key={opt.key}
-                        value={opt.key}
-                        selected={opt.active}
-                        onChange={opt.onToggle}
-                        size="small"
-                        sx={activeColorSx(color, opt.active)}
+                        key={opt.value}
+                        value={opt.value}
+                        sx={activeColorSx(WEATHER_COLORS[opt.value], weather === opt.value)}
                       >
                         {opt.label}
                       </ToggleButton>
-                    );
-                  })}
-                </Stack>
-              </Box>
-            </Stack>
-          </SurfaceCard>
-        </Box>
+                    ))}
+                  </ToggleButtonGroup>
+                </Box>
 
-        {/* ── Right Column: Sticky Result ── */}
-        <Box
-          sx={{
-            width: { lg: 400, xl: 460 },
-            flexShrink: 0,
-            position: "sticky",
-            top: 24, // Matches standard app bar padding/clearance
-            // Ensure the sticky panel doesn't extend infinitely if it's too tall
-            maxHeight: "calc(100vh - 48px)",
-            overflowY: "auto",
-          }}
-        >
-          <ResultPanel
-            result={result}
-            isCrit={isCrit}
-            critDisabled={critDisabled}
-            onCritChange={setIsCrit}
-            summary={summary}
-          />
+                {/* Terrain */}
+                <Box>
+                  <Typography
+                    variant="caption"
+                    sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
+                  >
+                    {t("damageCalc.terrain")}
+                  </Typography>
+                  <ToggleButtonGroup
+                    value={terrain === "none" ? null : terrain}
+                    exclusive
+                    onChange={(_, v) => {
+                      setTerrain(v === null ? "none" : (v as Terrain));
+                    }}
+                    size="small"
+                    sx={{ flexWrap: "wrap", gap: 0.5 }}
+                  >
+                    {terrainOptions.map((opt) => (
+                      <ToggleButton
+                        key={opt.value}
+                        value={opt.value}
+                        sx={activeColorSx(TERRAIN_COLORS[opt.value], terrain === opt.value)}
+                      >
+                        {opt.label}
+                      </ToggleButton>
+                    ))}
+                  </ToggleButtonGroup>
+                </Box>
+
+                {/* Field Effects — same height as weather/terrain via ToggleButton rows */}
+                <Box>
+                  <Typography
+                    variant="caption"
+                    sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
+                  >
+                    {t("damageCalc.fieldEffects")}
+                  </Typography>
+                  <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap" }}>
+                    {fieldEffectOptions.map((opt) => {
+                      const color = FIELD_EFFECT_COLORS[opt.key];
+                      return (
+                        <ToggleButton
+                          key={opt.key}
+                          value={opt.key}
+                          selected={opt.active}
+                          onChange={opt.onToggle}
+                          size="small"
+                          sx={activeColorSx(color, opt.active)}
+                        >
+                          {opt.label}
+                        </ToggleButton>
+                      );
+                    })}
+                  </Stack>
+                </Box>
+              </Stack>
+            </SurfaceCard>
+          </Box>
+
+          {/* ── Right Column (Desktop lg+): Sticky large ResultPanel ── */}
+          <Box
+            sx={{
+              display: { xs: "none", lg: "block" },
+              width: { lg: 360, xl: 400 },
+              flexShrink: 0,
+              position: "sticky",
+              top: 20,
+              maxHeight: "calc(100dvh - 108px)",
+              overflowY: "auto",
+            }}
+          >
+            <ResultPanel
+              result={result}
+              isCrit={isCrit}
+              critDisabled={critDisabled}
+              onCritChange={setIsCrit}
+              summary={summary}
+            />
+          </Box>
         </Box>
+      </Box>
+
+      {/* ── iPad (md only): Floating Bottom Result Card (~100px, expandable for rolls) ── */}
+      <Box
+        sx={{
+          display: { xs: "none", md: "block", lg: "none" },
+          position: "sticky",
+          bottom: 0,
+          zIndex: theme.zIndex.appBar - 1,
+          mt: "auto",
+        }}
+      >
+        <ResultDock
+          result={result}
+          isCrit={isCrit}
+          critDisabled={critDisabled}
+          onCritChange={setIsCrit}
+          summary={summary}
+        />
       </Box>
     </Box>
   );

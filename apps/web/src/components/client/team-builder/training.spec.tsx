@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createTheme } from "@mui/material";
-import { Training } from "@/components/client/team-builder/training";
+import { Training, reorderMoves } from "@/components/client/team-builder/training";
 import type { TrainedPokemon } from "@/store/team/team";
 
 vi.mock("next/image", () => ({
@@ -142,5 +142,26 @@ describe("Training - Mega Evolution ability behavior", () => {
         ability: 66,
       }),
     );
+  });
+
+  it("renders drag handles for all 4 move slots and reorders moves cleanly", () => {
+    // Charizard valid Champions moves: heat-wave (257), solar-beam (76), protect (182)
+    const charizardWithMoves: TrainedPokemon = {
+      ...charizardBase,
+      moves: [257, 76, 182, null],
+    };
+
+    render(
+      <ThemeProvider theme={theme}>
+        <Training member={charizardWithMoves} onUpdate={vi.fn()} activeTab={0} />
+      </ThemeProvider>,
+    );
+
+    const handles = screen.getAllByLabelText("teamBuilder.dragToReorder");
+    expect(handles).toHaveLength(4);
+
+    expect(reorderMoves(charizardWithMoves.moves, 0, 2)).toEqual([76, 182, 257, null]);
+    expect(reorderMoves(charizardWithMoves.moves, 2, 0)).toEqual([182, 257, 76, null]);
+    expect(reorderMoves(charizardWithMoves.moves, 1, 1)).toEqual([257, 76, 182, null]);
   });
 });

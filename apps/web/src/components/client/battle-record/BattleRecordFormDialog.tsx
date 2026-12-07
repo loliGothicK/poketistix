@@ -40,7 +40,10 @@ import { emptySelection } from "./selection";
 import { YourTeamSelector } from "./YourTeamSelector";
 import { OpponentSlots } from "./OpponentSlots";
 import { VideoKifuImportDialog } from "./VideoKifuImportDialog";
+import { REGULATIONS } from "@poketistix/data";
 import { flexRowCenter, sectionLabel } from "@/theme/sx";
+
+const LATEST_REGULATION = REGULATIONS[REGULATIONS.length - 1]!;
 
 interface BattleRecordFormDialogProps {
   readonly open: boolean;
@@ -56,6 +59,11 @@ interface BattleRecordFormDialogProps {
     draft: BattleRecordDraft,
     seasonId: string,
     kifuPbn?: string | null,
+  ) => Promise<void>;
+  readonly onBatchSubmit?: (
+    items: readonly { readonly draft: BattleRecordDraft; readonly kifuPbn?: string | null }[],
+    seasonId: string,
+    onItemSaved?: (indexInBatch: number) => void,
   ) => Promise<void>;
   readonly submitting: boolean;
 }
@@ -93,6 +101,7 @@ export function BattleRecordFormDialog({
   seasons,
   defaultSeasonId,
   onSubmit,
+  onBatchSubmit,
   submitting,
 }: BattleRecordFormDialogProps) {
   return (
@@ -114,6 +123,7 @@ export function BattleRecordFormDialog({
           seasons={seasons}
           defaultSeasonId={defaultSeasonId}
           onSubmit={onSubmit}
+          onBatchSubmit={onBatchSubmit}
           submitting={submitting}
         />
       )}
@@ -130,6 +140,7 @@ function BattleRecordFormContent({
   seasons,
   defaultSeasonId,
   onSubmit,
+  onBatchSubmit,
   submitting,
 }: Omit<BattleRecordFormDialogProps, "open">) {
   const { t } = useTranslation();
@@ -274,7 +285,7 @@ function BattleRecordFormContent({
         onClose={() => setVideoImportOpen(false)}
         teamId={draft.teamId}
         teamMembers={draft.myTeam}
-        regulation={seasons.find((s) => s.id === seasonId)?.ruleMark ?? "M-C"}
+        regulation={seasons.find((s) => s.id === seasonId)?.ruleMark ?? LATEST_REGULATION}
         onApplyDraft={(importedDraft, pbnText) => {
           setDraft((prev) => ({
             ...prev,
@@ -287,6 +298,36 @@ function BattleRecordFormContent({
           setResultChosen(true);
           setVideoImportOpen(false);
         }}
+        onImportBatch={
+          !editing && seasonId && onBatchSubmit
+            ? async (entries, onEntrySaved) => {
+                const anchorMs = (() => {
+                  if (draft.playedAt) {
+                    const parsed = new Date(draft.playedAt).getTime();
+                    if (!Number.isNaN(parsed)) return parsed;
+                  }
+                  return Date.now();
+                })();
+                const maxStartSec = entries.reduce(
+                  (acc, entry) => Math.max(acc, entry.startTimeSec),
+                  0,
+                );
+                const batchItems = entries.map((entry) => ({
+                  draft: {
+                    ...entry.draft,
+                    playedAt: new Date(
+                      anchorMs - Math.round((maxStartSec - entry.startTimeSec) * 1000),
+                    ).toISOString(),
+                    tags: draft.tags,
+                    notes: draft.notes,
+                  },
+                  kifuPbn: entry.pbnText.trim().length > 0 ? entry.pbnText : null,
+                }));
+                await onBatchSubmit(batchItems, seasonId, onEntrySaved);
+                setVideoImportOpen(false);
+              }
+            : undefined
+        }
       />
 
       <DialogContent>
@@ -518,12 +559,12 @@ function BattleRecordFormContent({
           {isPending ? (
             <>
               <CircularProgress size={18} color="inherit" sx={{ mr: 1 }} />
-              {t("common.saving")}
+              <span>{t("common.saving")}</span>
             </>
           ) : resultChosen ? (
-            t("common.save")
+            <span>{t("common.save")}</span>
           ) : (
-            t("battleRecord.form.selectResultFirst")
+            <span>{t("battleRecord.form.selectResultFirst")}</span>
           )}
         </Button>
       </Stack>

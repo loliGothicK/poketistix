@@ -259,6 +259,7 @@ interface VideoDecoderSlot {
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
   busy: boolean;
+  inFlight: Promise<unknown> | null;
 }
 
 interface PrefetchedFrameEntry {
@@ -280,6 +281,7 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
   private currentTimeMs = 0;
 
   private prefetchedFrames = new Map<number, PrefetchedFrameEntry>();
+  private prefetchedWithoutOcr = false;
   private speculativeOcrCache = new Map<string, Promise<string | null>>();
   private lastPrefetchedMsgHash = 0;
   private lastPrefetchedBannerHash = 0;
@@ -345,7 +347,7 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("Failed to acquire 2D canvas context");
 
-    return { video, canvas, ctx, busy: false };
+    return { video, canvas, ctx, busy: false, inFlight: null };
   }
 
   async init(): Promise<void> {
@@ -477,16 +479,16 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
     }
   }
 
-  private seekVideoElement(video: HTMLVideoElement, targetSec: number): Promise<void> {
+  private seekVideoElement(video: HTMLVideoElement, targetSec: number): Promise<boolean> {
     const target = Math.min(this._durationSec, Math.max(0, targetSec));
-    if (Math.abs(video.currentTime - target) < 0.05 && video.readyState >= 2) {
-      return Promise.resolve();
+    if (!video.seeking && Math.abs(video.currentTime - target) < 0.05 && video.readyState >= 2) {
+      return Promise.resolve(true);
     }
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<boolean>((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onSeeked = () => {
         cleanup();
-        resolve();
+        resolve(true);
       };
       const onError = () => {
         cleanup();
@@ -494,18 +496,37 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
       };
       const onTimeout = () => {
         cleanup();
-        resolve();
+        resolve(!video.seeking && video.readyState >= 2);
       };
       const cleanup = () => {
         if (timer) clearTimeout(timer);
         video.removeEventListener("seeked", onSeeked);
         video.removeEventListener("error", onError);
       };
-      timer = setTimeout(onTimeout, 2000);
+      timer = setTimeout(onTimeout, 5000);
       video.addEventListener("seeked", onSeeked);
       video.addEventListener("error", onError);
       video.currentTime = target;
     });
+  }
+
+  private async acquireFreeSlot(): Promise<VideoDecoderSlot> {
+    while (true) {
+      const free = this.slots.find((s) => !s.busy);
+      if (free) {
+        free.busy = true;
+        return free;
+      }
+      const activePromises = this.slots
+        .map((s) => s.inFlight)
+        .filter((p): p is Promise<unknown> => p !== null);
+      if (activePromises.length === 0) {
+        const fallback = this.slots[0]!;
+        fallback.busy = true;
+        return fallback;
+      }
+      await Promise.race(activePromises).catch(() => {});
+    }
   }
 
   private triggerSpeculativeOcrForFrame(
@@ -566,7 +587,25 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
     }
   }
 
-  prefetchSchedule(upcomingTimesSec: readonly number[]): void {
+  prefetchSchedule(
+    upcomingTimesSec: readonly number[],
+    options?: { readonly skipSpeculativeOcr?: boolean },
+  ): void {
+    const skipOcr = Boolean(options?.skipSpeculativeOcr);
+    if (this.prefetchedWithoutOcr !== skipOcr) {
+      this.prefetchedFrames.clear();
+      this.prefetchedWithoutOcr = skipOcr;
+    }
+    const firstUpcomingSec = upcomingTimesSec[0];
+    if (firstUpcomingSec !== undefined) {
+      const firstUpcomingMs = Math.round(firstUpcomingSec * 1000);
+      // 区間スキャン完了後の巻き戻しシーク時は古いプリフェッチを破棄する
+      if (firstUpcomingMs < this.currentTimeMs) {
+        this.prefetchedFrames.clear();
+        this.currentTimeMs = firstUpcomingMs;
+      }
+    }
+
     // 過去の不要なプリフェッチエントリを掃除してメモリリークを防ぐ
     for (const key of this.prefetchedFrames.keys()) {
       if (key < this.currentTimeMs) {
@@ -589,7 +628,17 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
       freeSlot.busy = true;
       const promise = (async () => {
         try {
-          await this.seekVideoElement(freeSlot.video, tSec);
+          const seekReady = await this.seekVideoElement(freeSlot.video, tSec);
+          if (!seekReady) {
+            // シーク未完了のままタイムアウトした場合、直前フレーム（WIN画面等）の誤混入を防ぐ
+            const blankCaptured: VideoFrameCaptured = {
+              rgba: new Uint8ClampedArray(freeSlot.canvas.width * freeSlot.canvas.height * 4),
+              width: freeSlot.canvas.width,
+              height: freeSlot.canvas.height,
+              timestampMs: Math.round(tSec * 1000),
+            };
+            return { captured: blankCaptured, sourceCanvas: freeSlot.canvas };
+          }
           // フレーム解析用 (960x540)
           freeSlot.ctx.drawImage(
             freeSlot.video,
@@ -610,6 +659,9 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
             height: freeSlot.canvas.height,
             timestampMs: Math.round(freeSlot.video.currentTime * 1000),
           };
+          if (skipOcr) {
+            return { captured, sourceCanvas: freeSlot.canvas };
+          }
           // 投機的OCRは元動画のネイティブ高解像度 (1080p等) から直接 ROI を切り出して実行
           this.triggerSpeculativeOcrForFrame(captured, freeSlot.video);
           // 非投機的 ROI 用に高解像度スナップショット (最大 1280x720) を保持
@@ -622,9 +674,11 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
           snapCtx.drawImage(freeSlot.video, 0, 0, ocrW, ocrH);
           return { captured, sourceCanvas: snapCanvas };
         } finally {
+          freeSlot.inFlight = null;
           freeSlot.busy = false;
         }
       })();
+      freeSlot.inFlight = promise;
 
       this.prefetchedFrames.set(timeKeyMs, { timeKeyMs, promise });
     }
@@ -645,23 +699,37 @@ export class HtmlVideoFrameSource implements VideoFrameSource {
       return;
     }
 
-    // プリフェッチになければ空きスロット（または0番スロット）で直接シーク
-    const slot = this.slots.find((s) => !s.busy) ?? this.slots[0]!;
-    slot.busy = true;
-    try {
-      await this.seekVideoElement(slot.video, timeSec);
-      slot.ctx.drawImage(slot.video, 0, 0, slot.canvas.width, slot.canvas.height);
-      const imgData = slot.ctx.getImageData(0, 0, slot.canvas.width, slot.canvas.height);
-      this.currentCaptured = {
-        rgba: imgData.data,
-        width: slot.canvas.width,
-        height: slot.canvas.height,
-        timestampMs: Math.round(slot.video.currentTime * 1000),
-      };
-      this.currentOcrSource = slot.video;
-    } finally {
-      slot.busy = false;
-    }
+    // 空きスロットが確保できるまで待機し、ビジー中の <video> スロット奪取によるフレーム混線を防ぐ
+    const slot = await this.acquireFreeSlot();
+    const directPromise = (async () => {
+      try {
+        const seekReady = await this.seekVideoElement(slot.video, timeSec);
+        if (!seekReady) {
+          this.currentCaptured = {
+            rgba: new Uint8ClampedArray(slot.canvas.width * slot.canvas.height * 4),
+            width: slot.canvas.width,
+            height: slot.canvas.height,
+            timestampMs: Math.round(timeSec * 1000),
+          };
+          this.currentOcrSource = null;
+          return;
+        }
+        slot.ctx.drawImage(slot.video, 0, 0, slot.canvas.width, slot.canvas.height);
+        const imgData = slot.ctx.getImageData(0, 0, slot.canvas.width, slot.canvas.height);
+        this.currentCaptured = {
+          rgba: new Uint8ClampedArray(imgData.data),
+          width: slot.canvas.width,
+          height: slot.canvas.height,
+          timestampMs: Math.round(slot.video.currentTime * 1000),
+        };
+        this.currentOcrSource = slot.video;
+      } finally {
+        slot.inFlight = null;
+        slot.busy = false;
+      }
+    })();
+    slot.inFlight = directPromise;
+    await directPromise;
   }
 
   async captureFrame(): Promise<VideoFrameCaptured> {

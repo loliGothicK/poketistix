@@ -1,7 +1,9 @@
 import * as v from "valibot";
 
+export const PBN_VERSION = "1.0.0";
+
 export type KifuSheetType = "OTS" | "CTS";
-export type KifuResultType = "WIN" | "LOSS" | "DRAW" | "UNKNOWN";
+export type KifuResultType = "WIN" | "LOST" | "DRAW" | "UNKNOWN";
 
 /** 棋譜内の1イベント（ブロックネストは children に格納） */
 export interface KifuEvent {
@@ -112,11 +114,11 @@ function parseEventLine(rawContent: string): KifuEvent {
 }
 
 /**
- * PBN 1.0 テキストを構造化 `KifuDocument` (JSONB) にパースする。
+ * PBN テキストを構造化 `KifuDocument` (JSONB) にパースする。
  * サーバー側で `kifus.data` を生成する際の正規パーサー。
  */
 export function parsePbnToKifuDocument(pbnText: string): KifuDocument {
-  let version = "1.0";
+  let version: string = PBN_VERSION;
   let regulation: string | null = null;
   let sheet: KifuSheetType | null = null;
   let result: KifuResultType = "UNKNOWN";
@@ -161,14 +163,17 @@ export function parsePbnToKifuDocument(pbnText: string): KifuDocument {
     if (headerMatch) {
       const key = headerMatch[1]?.toLowerCase();
       const val = headerMatch[2]?.trim() ?? "";
-      if (key === "pbn" && val) version = val;
-      else if (key === "regulation" && val) regulation = val;
+      if (key === "pbn" && val) {
+        version = /^\d+\.\d+$/.test(val) ? `${val}.0` : val;
+      } else if (key === "regulation" && val) regulation = val;
       else if (key === "sheet" && (val === "OTS" || val === "CTS")) sheet = val;
-      else if (
-        key === "result" &&
-        (val === "WIN" || val === "LOSS" || val === "DRAW" || val === "UNKNOWN")
-      ) {
-        result = val;
+      else if (key === "result") {
+        const upper = val.toUpperCase();
+        if (upper === "WIN" || upper === "DRAW" || upper === "UNKNOWN") {
+          result = upper;
+        } else if (upper === "LOST" || upper === "LOSS" || upper === "LOSE") {
+          result = "LOST";
+        }
       }
       continue;
     }

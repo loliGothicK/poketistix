@@ -3,6 +3,7 @@ export * from "./roiLayout";
 export * from "./digitRecognition";
 export * from "./badgeClassifier";
 export * from "./frameSampling";
+export * from "./matchSegmentation";
 export * from "./kifuSummary";
 export * from "./htmlVideoSource";
 export * from "./analyzer";

@@ -6,6 +6,7 @@ import {
   createFilterOptions,
   Divider,
   FormControlLabel,
+  InputAdornment,
   Stack,
   TextField,
   Typography,
@@ -15,10 +16,10 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
-import ArrowDropUpIcon from "@mui/icons-material/ArrowDropUp";
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
+import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import AllInboxRoundedIcon from "@mui/icons-material/AllInboxRounded";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Image from "next/image";
 import { championsPokemonList, championsPokemonByIdentifier } from "@/data/champions-pokemon";
@@ -224,15 +225,18 @@ export function PokemonPanel({
   const conditionDefs = isAttacker ? ATTACKER_CONDITIONS : DEFENDER_CONDITIONS;
   const visibleConditions = conditionDefs.filter((c) => !c.doublesOnly || isDoubles);
 
-  const setEv = (evKey: keyof PokemonPanelState, v: number) =>
-    onChange((prev) => ({ ...prev, [evKey]: v }));
+  const setEv = (evKey: keyof PokemonPanelState, updater: number | ((prev: number) => number)) =>
+    onChange((prev) => ({
+      ...prev,
+      [evKey]: typeof updater === "function" ? updater(prev[evKey] as number) : updater,
+    }));
 
   const setCondition = (key: string, checked: boolean) =>
     onChange((prev) => ({ ...prev, conditions: { ...prev.conditions, [key]: checked } }));
 
   return (
     <SurfaceCard
-      sx={[{ px: { xs: 2, md: 6 }, py: 3 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      sx={[{ px: { xs: 2, md: 2.5 }, py: 2.5 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
     >
       <Stack spacing={2}>
         {/* Header */}
@@ -606,6 +610,74 @@ export function PokemonPanel({
   );
 }
 
+const REPEAT_INITIAL_DELAY_MS = 350;
+const REPEAT_INTERVAL_MS = 60;
+
+function useRepeatPress() {
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const handledByPointerRef = useRef(false);
+  const stopRef = useRef<() => void>(() => {});
+
+  const stop = useCallback(() => {
+    if (timeoutRef.current !== null) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    if (intervalRef.current !== null) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    window.removeEventListener("pointerup", stopRef.current);
+    window.removeEventListener("pointercancel", stopRef.current);
+  }, []);
+
+  useEffect(() => {
+    stopRef.current = stop;
+  }, [stop]);
+
+  useEffect(() => stop, [stop]);
+
+  return useCallback(
+    (action: () => void) => ({
+      onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        e.preventDefault();
+        handledByPointerRef.current = true;
+        stop();
+        action();
+        window.addEventListener("pointerup", stopRef.current);
+        window.addEventListener("pointercancel", stopRef.current);
+        timeoutRef.current = setTimeout(() => {
+          intervalRef.current = setInterval(action, REPEAT_INTERVAL_MS);
+        }, REPEAT_INITIAL_DELAY_MS);
+      },
+      onPointerUp: () => {
+        stop();
+      },
+      onPointerLeave: () => {
+        stop();
+        handledByPointerRef.current = false;
+      },
+      onPointerCancel: () => {
+        stop();
+        handledByPointerRef.current = false;
+      },
+      onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+      },
+      onClick: () => {
+        if (handledByPointerRef.current) {
+          handledByPointerRef.current = false;
+          return;
+        }
+        action();
+      },
+    }),
+    [stop],
+  );
+}
+
 function EvField({
   label,
   value,
@@ -621,13 +693,20 @@ function EvField({
   readonly value: number;
   readonly statValue?: number;
   readonly statLabel?: string;
-  readonly onChange: (value: number) => void;
+  readonly onChange: (value: number | ((prev: number) => number)) => void;
   readonly grow?: boolean;
   readonly natureValue?: number;
   readonly onNatureChange?: (value: number) => void;
   readonly onStatChange?: (targetStat: number) => boolean;
 }) {
   const { t } = useTranslation();
+  const bindRepeatPress = useRepeatPress();
+  const stepEv = useCallback(
+    (delta: number) => {
+      onChange((prev) => Math.max(0, Math.min(32, prev + delta)));
+    },
+    [onChange],
+  );
   const formattedValue = useMemo(() => {
     if (natureValue === 1.1) return `${value}+`;
     if (natureValue === 0.9) return `${value}-`;
@@ -751,44 +830,70 @@ function EvField({
           }
         }}
         onBlur={() => setLocalValue(formattedValue)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            stepEv(1);
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            stepEv(-1);
+          }
+        }}
         slotProps={{
           htmlInput: { inputMode: "decimal" },
           input: {
             endAdornment: (
-              <Stack
+              <InputAdornment
+                position="end"
                 sx={{
-                  display: "flex",
                   flexDirection: "column",
-                  mr: -1,
+                  maxHeight: "unset",
+                  alignSelf: "stretch",
+                  borderLeft: "1px solid",
+                  borderColor: "divider",
+                  ml: 0,
+                  "& button": {
+                    py: 0,
+                    px: 0.25,
+                    flex: 1,
+                    borderRadius: 0.5,
+                    touchAction: "none",
+                  },
                 }}
               >
                 <IconButton
                   size="small"
-                  onClick={() => onChange(Math.min(32, value + 1))}
-                  sx={{ p: 0, height: 12 }}
+                  aria-label="Increase"
+                  disabled={value >= 32}
                   disableRipple
                   tabIndex={-1}
+                  {...bindRepeatPress(() => stepEv(1))}
                 >
-                  <ArrowDropUpIcon sx={{ fontSize: 20 }} />
+                  <KeyboardArrowUpIcon fontSize="small" sx={{ transform: "translateY(2px)" }} />
                 </IconButton>
                 <IconButton
                   size="small"
-                  onClick={() => onChange(Math.max(0, value - 1))}
-                  sx={{ p: 0, height: 12 }}
+                  aria-label="Decrease"
+                  disabled={value <= 0}
                   disableRipple
                   tabIndex={-1}
+                  {...bindRepeatPress(() => stepEv(-1))}
                 >
-                  <ArrowDropDownIcon sx={{ fontSize: 20 }} />
+                  <KeyboardArrowDownIcon fontSize="small" sx={{ transform: "translateY(-2px)" }} />
                 </IconButton>
-              </Stack>
+              </InputAdornment>
             ),
           },
         }}
         sx={{
-          width: { xs: 68, md: 72 },
+          width: { xs: 82, md: 92 },
+          "& .MuiOutlinedInput-root": {
+            pr: 0,
+          },
           "& .MuiInputBase-input": {
             textAlign: "center",
-            px: { xs: 0.5, md: 1.5 },
+            fontVariantNumeric: "tabular-nums",
+            px: { xs: 0.5, md: 0.75 },
           },
         }}
       />

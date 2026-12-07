@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import HomeClient from "./HomeClient";
 import { BASE_URL, createLocalizedMetadata } from "@/lib/seo/metadata";
@@ -33,11 +34,7 @@ export async function generateMetadata({
   });
 }
 
-export default async function HomePage({
-  params,
-}: {
-  readonly params: Promise<{ readonly lang: string }>;
-}) {
+async function HomeJsonLd({ params }: { readonly params: Promise<{ readonly lang: string }> }) {
   const { lang } = await params;
 
   const webSiteJsonLd = {
@@ -53,9 +50,19 @@ export default async function HomePage({
     inLanguage: lang === "ja" ? "ja-JP" : "en-US",
   };
 
+  return <JsonLd data={webSiteJsonLd} />;
+}
+
+export default function HomePage({
+  params,
+}: {
+  readonly params: Promise<{ readonly lang: string }>;
+}) {
   return (
     <>
-      <JsonLd data={webSiteJsonLd} />
+      <Suspense fallback={null}>
+        <HomeJsonLd params={params} />
+      </Suspense>
       <HomeClient />
     </>
   );
