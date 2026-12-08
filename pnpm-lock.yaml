@@ -184,8 +184,8 @@ settings:
 catalogs:
   default:
     '@pkmn/sim':
-      specifier: 0.11.0
-      version: 0.11.0
+      specifier: 0.11.2
+      version: 0.11.2
     '@types/node':
       specifier: 26.6.11
       version: 26.6.11
@@ -307,7 +307,7 @@ importers:
         version: 8.0.0
       '@pkmn/sim':
         specifier: 'catalog:'
-        version: 0.11.0
+        version: 0.11.2
       '@poketistix/damage-calc':
         specifier: 0.2.0
         version: 0.2.0
@@ -573,7 +573,7 @@ importers:
         version: 0.11.0
       '@pkmn/sim':
         specifier: 'catalog:'
-        version: 0.11.0
+        version: 0.11.2
       '@poketistix/data':
         specifier: workspace:*
         version: link:../data
@@ -2761,14 +2761,11 @@ packages:
   '@pkmn/mods@0.11.0':
     resolution: {integrity: sha512-Ct9HedkwytzF7WXJ0RRyPmE8i0riavJMkdM9/I8dKpbW4xQXZz+sBKJEOf5+7+HvHGvCuJnbXoJ0/BJCp6sl8w==}
 
-  '@pkmn/sets@6.0.0':
-    resolution: {integrity: sha512-WhrKcJsH4hRpQIy52G1NYbSHTPHa3bLSWLL6vK9QSQeki8ugZ+M2yJScYl3GIFW8F1VxjzgJzWXvNXkoYCPTwA==}
-
   '@pkmn/sets@8.0.0':
     resolution: {integrity: sha512-uV+obwB7QYJSwdgbZpCWc3rsIR9pW4awEZr5qia+bVyiqOe3FmR6YL4u+s1+BoSTgmip06qS0FQfyhHRVASJmQ==}
 
-  '@pkmn/sim@0.11.0':
-    resolution: {integrity: sha512-UH0b+9pUlqynCsBLpd8JE6sDINeMoKV/kbxFP7csAp11SqL3he+BAUTMGZbIc5fcbFSMUEaNMCboXe0yNI/rjw==}
+  '@pkmn/sim@0.11.2':
+    resolution: {integrity: sha512-tEhNDup9RdE+YVsmvhr+49m6UexAjTfYlhKFzeZ6IQo+hNzcvu4/2ASDwPL47nQlwHKQGUCMgEoCNt1tVDnGKg==}
 
   '@pkmn/streams@1.1.0':
     resolution: {integrity: sha512-Pp9k7gt4xd76DqTU+LQEUyzuaauM4bV1MlehVtX1NS7o9zMFtjw50MfaEQ62dIMZyzxNjsJGoLGBeY1iSYLsRA==}
@@ -8265,17 +8262,13 @@ snapshots:
     dependencies:
       '@pkmn/dex-types': 0.11.0
 
-  '@pkmn/sets@6.0.0':
-    dependencies:
-      '@pkmn/types': 5.0.0
-
   '@pkmn/sets@8.0.0':
     dependencies:
       '@pkmn/types': 5.0.0
 
-  '@pkmn/sim@0.11.0':
+  '@pkmn/sim@0.11.2':
     dependencies:
-      '@pkmn/sets': 6.0.0
+      '@pkmn/sets': 8.0.0
       '@pkmn/streams': 1.1.0
       ts-chacha20: 1.2.0
 
@@ -8773,7 +8766,7 @@ snapshots:
 
   '@testing-library/dom@10.4.2':
     dependencies:
-      '@babel/code-frame': 7.29.7
+      '@babel/code-frame': 7.29.17
       '@babel/runtime': 7.29.16
       '@types/aria-query': 5.0.4
       aria-query: 5.3.0
