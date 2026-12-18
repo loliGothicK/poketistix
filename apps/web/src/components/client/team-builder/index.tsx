@@ -770,7 +770,7 @@ export default function TeamBuilderPage({
         {!isMobile && (
           <>
             <AppBar open={drawerOpen}>
-              <Toolbar sx={{ px: { md: 1.5, lg: 3 }, gap: { md: 0.5, lg: 0 } }}>
+              <Toolbar sx={{ px: { md: 1, lg: 3 }, gap: { md: 0.5, lg: 0 } }}>
                 <IconButton
                   color="inherit"
                   onClick={() => setDrawerOpen(true)}
@@ -779,7 +779,15 @@ export default function TeamBuilderPage({
                 >
                   <MenuIcon />
                 </IconButton>
-                <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
+                <Typography
+                  variant="h6"
+                  noWrap
+                  component="div"
+                  sx={{
+                    flexGrow: 1,
+                    display: drawerOpen ? { md: "none", lg: "block" } : "block",
+                  }}
+                >
                   {t("teamBuilder.title")}
                 </Typography>
                 {activeTeam && (
@@ -787,9 +795,25 @@ export default function TeamBuilderPage({
                     sx={{
                       display: "flex",
                       alignItems: "center",
+                      justifyContent: "flex-end",
+                      flexGrow: drawerOpen ? { md: 1, lg: 0 } : 0,
+                      minWidth: 0,
+                      overflowX: { md: "auto", lg: "visible" },
                       gap: { md: 0.5, lg: 1 },
-                      flexShrink: 0,
-                      "& .MuiButton-root": { whiteSpace: "nowrap" },
+                      "& .MuiButton-root": {
+                        whiteSpace: "nowrap",
+                        px: { md: 1.25, lg: "20px" },
+                        minWidth: { md: "auto" },
+                        fontSize: { md: "0.8rem", lg: "0.875rem" },
+                      },
+                      "& .MuiFormControlLabel-root": {
+                        mr: { md: 0.5, lg: 2 },
+                        ml: { md: 0 },
+                        flexShrink: 0,
+                      },
+                      "& .MuiIconButton-root": {
+                        p: { md: 0.5, lg: 1 },
+                      },
                     }}
                   >
                     <FormControlLabel

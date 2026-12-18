@@ -188,12 +188,13 @@ function SortableMoveSlot({
         transition,
       }}
       sx={{
+        minWidth: 0,
         p: 1.5,
         cursor: "pointer",
         borderRadius: 2,
-        py: 2,
-        pl: 1.5,
-        pr: 2.5,
+        py: { xs: 2, md: 1, lg: 2 },
+        pl: { xs: 1.5, md: 1, lg: 1.5 },
+        pr: { xs: 2.5, md: 1.5, lg: 2.5 },
         opacity: isDragging ? 0.5 : 1,
         bgcolor: isActive
           ? alpha(theme.palette.primary.main, 0.1)
@@ -271,6 +272,7 @@ export function Training({
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isTablet = useMediaQuery(theme.breakpoints.between("md", "lg"));
   const [prevMember, setPrevMember] = useState(member);
   const [ongoing, setOngoing] = useState<TrainedPokemon>(member);
 
@@ -494,31 +496,44 @@ export function Training({
 
   return (
     <Stack
-      direction={{ xs: "column", md: "row" }}
-      spacing={{ xs: 2, md: 4 }}
+      direction={{ xs: "column", lg: "row" }}
+      spacing={{ xs: 2, md: 1.5, lg: 4 }}
       className={"Training-root"}
-      sx={{ minWidth: 0, p: { xs: 0, md: 4 } }}
+      sx={{ minWidth: 0, p: { xs: 0, md: 1.5, lg: 4 } }}
     >
       {/* 左カラム：ポケモン画像（独立したCard） */}
       <Stack
-        spacing={2}
-        sx={{ width: { xs: "100%", md: 240 }, flexShrink: 0, alignItems: "center" }}
+        direction={{ xs: "column", md: "row", lg: "column" }}
+        spacing={{ xs: 2, md: 2, lg: 2 }}
+        sx={{
+          width: { xs: "100%", lg: 240 },
+          flexShrink: 0,
+          alignItems: "center",
+          justifyContent: { md: "center", lg: "flex-start" },
+        }}
       >
         {/* Name and Types Block */}
         <Stack
           direction="column"
-          spacing={1}
+          spacing={{ xs: 1, md: 0.5, lg: 1 }}
           sx={{
-            width: "100%",
+            width: { xs: "100%", md: "auto", lg: "100%" },
             alignItems: "center",
             justifyContent: "center",
-            mb: 1,
+            mb: { xs: 1, md: 0, lg: 1 },
             px: { xs: 2, md: 0 },
             pt: { xs: 2, md: 0 },
           }}
         >
           <Stack direction="column" spacing={0} sx={{ alignItems: "center" }}>
-            <Typography variant="h5" sx={{ fontWeight: 700, textAlign: "center" }}>
+            <Typography
+              variant="h5"
+              sx={{
+                fontWeight: 700,
+                textAlign: "center",
+                fontSize: { md: "1.25rem", lg: "1.5rem" },
+              }}
+            >
               {t(`pokemon.${activePokemon.identifier}.name`)}
             </Typography>
             {i18n.exists(`pokemon.${activePokemon.identifier}.formName`) && (
@@ -549,13 +564,13 @@ export function Training({
         <SurfaceCard
           raised
           sx={{
-            p: { xs: 0, md: 4 },
-            borderRadius: { xs: 0, md: 4 },
+            p: { xs: 0, md: 0.5, lg: 4 },
+            borderRadius: { xs: 0, md: 3, lg: 4 },
             border: { xs: "none" },
             bgcolor: { xs: "transparent" },
             backgroundImage: { xs: "none" },
             boxShadow: { xs: "none" },
-            width: "100%",
+            width: { xs: "100%", md: "auto", lg: "100%" },
             ...flexRowCenter,
             justifyContent: "center",
           }}
@@ -564,10 +579,10 @@ export function Training({
           <Box
             onClick={onChangePokemonClick}
             sx={{
-              width: 144,
-              height: 144,
-              minWidth: 144,
-              borderRadius: 4,
+              width: { xs: 144, md: 88, lg: 144 },
+              height: { xs: 144, md: 88, lg: 144 },
+              minWidth: { xs: 144, md: 88, lg: 144 },
+              borderRadius: { xs: 4, md: 3, lg: 4 },
               bgcolor: "background.paper",
               display: "grid",
               placeItems: "center",
@@ -582,11 +597,15 @@ export function Training({
               sx={{
                 position: "absolute",
                 top: 0,
-                left: 10,
+                left: { xs: 10, md: 6, lg: 10 },
                 width: "100%",
                 height: "100%",
                 bgcolor: "background.paperTint",
                 backdropFilter: "blur(2px)",
+                "& > img": {
+                  width: { md: 76, lg: 120 },
+                  height: { md: 76, lg: 120 },
+                },
               }}
             >
               <Image
@@ -604,16 +623,20 @@ export function Training({
                   <Box
                     sx={{
                       position: "absolute",
-                      bottom: 10,
-                      right: 10,
-                      width: 50,
-                      height: 50,
+                      bottom: { xs: 10, md: 4, lg: 10 },
+                      right: { xs: 10, md: 4, lg: 10 },
+                      width: { xs: 50, md: 32, lg: 50 },
+                      height: { xs: 50, md: 32, lg: 50 },
                       borderRadius: "50%",
                       bgcolor: "background.paperTint",
                       boxShadow: 2,
                       ...flexRowCenter,
                       justifyContent: "center",
                       backdropFilter: "blur(2px)",
+                      "& > img": {
+                        width: { md: 24, lg: 45 },
+                        height: { md: 24, lg: 45 },
+                      },
                     }}
                   >
                     <Image
@@ -645,11 +668,11 @@ export function Training({
                   }}
                   sx={{
                     position: "absolute",
-                    bottom: 6,
-                    left: 6,
+                    bottom: { xs: 6, md: 4, lg: 6 },
+                    left: { xs: 6, md: 4, lg: 6 },
                     p: 0.5,
-                    width: 48,
-                    height: 48,
+                    width: { xs: 48, md: 32, lg: 48 },
+                    height: { xs: 48, md: 32, lg: 48 },
                     borderRadius: 2,
                     cursor: "pointer",
                     ...flexRowCenter,
@@ -660,6 +683,10 @@ export function Training({
                     borderColor: useForm ? theme.palette.primary.main : theme.palette.dividerSoft,
                     transition: "all 0.2s",
                     backdropFilter: "blur(2px)",
+                    "& > img": {
+                      width: { md: 18, lg: 28 },
+                      height: { md: 24, lg: 37 },
+                    },
                     "&:hover": {
                       bgcolor: useForm
                         ? alpha(theme.palette.primary.main, 0.15)
@@ -700,15 +727,18 @@ export function Training({
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         {/* タブ 0: Basics */}
         <Box sx={{ display: activeTab === 0 ? "block" : "none" }}>
-          <Stack spacing={3} sx={{ flexGrow: 1 }}>
+          <Stack spacing={{ xs: 3, md: 1.5, lg: 3 }} sx={{ flexGrow: 1 }}>
             <Box>
               <Divider textAlign={"left"}>
-                <Typography variant="h6">{t("teamBuilder.sectionBasicSpecs")}</Typography>
+                <Typography variant="h6" sx={{ fontSize: { md: "0.95rem", lg: "1.25rem" } }}>
+                  {t("teamBuilder.sectionBasicSpecs")}
+                </Typography>
               </Divider>
             </Box>
-            <Stack spacing={2} sx={{ width: "100%" }}>
+            <Stack spacing={{ xs: 2, md: 1.25, lg: 2 }} sx={{ width: "100%" }}>
               <Stack direction={{ xs: "column", md: "row" }} spacing={1}>
                 <Autocomplete
+                  size={isTablet ? "small" : "medium"}
                   value={items.find(({ id }) => id === ongoing.item) || null}
                   options={items}
                   isOptionEqualToValue={(option, value) => option.id === value.id}
@@ -774,6 +804,7 @@ export function Training({
                 />
 
                 <Autocomplete
+                  size={isTablet ? "small" : "medium"}
                   options={["male", "female"] as const}
                   value={ongoing.gender.fixed ? "male" : (ongoing.gender.specified ?? null)}
                   getOptionLabel={(option) => t(`gender.${option}`)}
@@ -793,6 +824,7 @@ export function Training({
 
               <Stack direction={{ xs: "column", md: "row" }} spacing={1}>
                 <Autocomplete
+                  size={isTablet ? "small" : "medium"}
                   value={displayedAbility}
                   options={isMegaForm ? activePokemon.abilities : pokemon.abilities}
                   disabled={isMegaForm}
@@ -811,6 +843,7 @@ export function Training({
 
                 <Box sx={{ width: { xs: "100%", md: 140 } }}>
                   <TextField
+                    size={isTablet ? "small" : "medium"}
                     label={t("teamBuilder.nature")}
                     value={nature ? t(`natures.${nature.toLowerCase()}.name`) : ""}
                     slotProps={{
@@ -993,7 +1026,9 @@ export function Training({
             </Stack>
 
             <Divider textAlign={"left"}>
-              <Typography variant="h6">{t("teamBuilder.sectionMoves")}</Typography>
+              <Typography variant="h6" sx={{ fontSize: { md: "0.95rem", lg: "1.25rem" } }}>
+                {t("teamBuilder.sectionMoves")}
+              </Typography>
             </Divider>
             <DndContext
               sensors={moveSensors}
@@ -1004,8 +1039,8 @@ export function Training({
                 <Box
                   sx={{
                     display: "grid",
-                    gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
-                    gap: 2,
+                    gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+                    gap: { xs: 1.5, lg: 2 },
                   }}
                 >
                   {MOVE_SLOT_IDS.map((slotId, index) => (

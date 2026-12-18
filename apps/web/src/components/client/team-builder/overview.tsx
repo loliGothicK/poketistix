@@ -202,7 +202,7 @@ function SortableSlotItem({
         sx={{
           width: "100%",
           borderRadius: 1,
-          py: 1,
+          py: { xs: 1, md: 0.5, lg: 1 },
           px: { xs: 2, md: 1, lg: 2 },
           border: "1px solid",
           borderColor: isActive
@@ -270,11 +270,11 @@ function SortableSlotItem({
               {/* アイコン */}
               <Box
                 sx={{
-                  width: { xs: 64, md: 48, lg: 64 },
-                  height: { xs: 64, md: 48, lg: 64 },
-                  minWidth: { xs: 64, md: 48, lg: 64 },
-                  minHeight: { xs: 64, md: 48, lg: 64 },
-                  maxHeight: { xs: 64, md: 48, lg: 64 },
+                  width: { xs: 64, md: 42, lg: 64 },
+                  height: { xs: 64, md: 42, lg: 64 },
+                  minWidth: { xs: 64, md: 42, lg: 64 },
+                  minHeight: { xs: 64, md: 42, lg: 64 },
+                  maxHeight: { xs: 64, md: 42, lg: 64 },
                   borderRadius: 2,
                   overflow: "hidden",
                   bgcolor: alpha(theme.palette.primary.main, 0.1),
@@ -306,13 +306,18 @@ function SortableSlotItem({
                           position: "absolute",
                           bottom: 0,
                           right: 0,
-                          width: { xs: 28, md: 22, lg: 28 },
-                          height: { xs: 28, md: 22, lg: 28 },
+                          width: { xs: 28, md: 20, lg: 28 },
+                          height: { xs: 28, md: 20, lg: 28 },
                           borderRadius: "50%",
                           bgcolor: "background.paperTint",
                           boxShadow: 2,
                           ...flexRowCenter,
                           justifyContent: "center",
+                          "& > img": {
+                            maxWidth: "75%",
+                            maxHeight: "75%",
+                            objectFit: "contain",
+                          },
                         }}
                       >
                         <Image
@@ -329,7 +334,15 @@ function SortableSlotItem({
               {/* テキスト情報 */}
               <Box sx={{ ml: { xs: 2, md: 1.25, lg: 2 }, flexGrow: 1, minWidth: 0 }}>
                 <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }} noWrap>
+                  <Typography
+                    variant="subtitle1"
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: { md: "0.875rem", lg: "1rem" },
+                      lineHeight: { md: 1.25, lg: 1.75 },
+                    }}
+                    noWrap
+                  >
                     {t(`pokemon.${member.identifier}.name`)}
                   </Typography>
                   {member.description && (
@@ -521,7 +534,7 @@ export default function TeamOverview({
         flexDirection: "column",
         borderRadius: { xs: 0 },
         border: { xs: "none" },
-        py: compact ? 1.5 : { xs: 1.5, md: 2, lg: 3 },
+        py: compact ? 1.5 : { xs: 1.5, md: 1.25, lg: 3 },
         px: compact ? 1 : { xs: 1, md: 1.5, lg: 3 },
       }}
     >
@@ -588,6 +601,11 @@ export default function TeamOverview({
                 variant="outlined"
                 value={name}
                 onChange={(event) => updateTeamName(event.target.value)}
+                sx={{
+                  "& .MuiInputBase-input": {
+                    py: { md: 1, lg: "16.5px" },
+                  },
+                }}
                 slotProps={{
                   htmlInput: { maxLength: maxNameLength },
                   input: {
@@ -600,7 +618,7 @@ export default function TeamOverview({
                 }}
               />
 
-              <Divider sx={{ my: 2 }} />
+              <Divider sx={{ my: { xs: 2, md: 1, lg: 2 } }} />
             </>
           )}
 
@@ -610,7 +628,11 @@ export default function TeamOverview({
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-              <Grid container spacing={compact ? 1 : 2}>
+              <Grid
+                container
+                spacing={compact ? 1 : 2}
+                sx={compact ? undefined : { rowGap: { md: 1, lg: 2 } }}
+              >
                 {team.members.map((member, index) => {
                   const id = sortableIds[index] ?? String(index);
                   return (

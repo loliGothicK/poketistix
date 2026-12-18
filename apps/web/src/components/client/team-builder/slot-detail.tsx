@@ -11,6 +11,7 @@ import {
   Typography,
   Tabs,
   Tab,
+  Tooltip,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -56,6 +57,7 @@ export default function TeamSlotDetail({
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isTablet = useMediaQuery(theme.breakpoints.between("md", "lg"));
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogTab, setDialogTab] = useState<"master" | "box">("master");
@@ -88,6 +90,7 @@ export default function TeamSlotDetail({
       raised
       sx={{
         width: "100%",
+        minWidth: 0,
         height: "100%",
         display: "flex",
         flexDirection: "column",
@@ -101,8 +104,10 @@ export default function TeamSlotDetail({
         direction="row"
         sx={{
           ...flexRowCenter,
-          px: { xs: 1, md: 2 },
-          py: 1,
+          flexWrap: "nowrap",
+          columnGap: { md: 1, lg: 0 },
+          px: { xs: 1, md: 1.5, lg: 2 },
+          py: { xs: 1, md: 0.5, lg: 1 },
           borderBottom: "1px solid",
           borderColor: theme.palette.divider,
           position: "sticky",
@@ -137,21 +142,22 @@ export default function TeamSlotDetail({
             <Tabs
               value={activeTab}
               onChange={(_, v) => setActiveTab(v)}
-              variant={isMobile ? "fullWidth" : "standard"}
+              variant={isMobile ? "fullWidth" : "scrollable"}
+              scrollButtons="auto"
               sx={{
                 width: { xs: "100%", md: "auto" },
-                minHeight: { xs: 44, md: 48 },
+                minHeight: { xs: 44, md: 40, lg: 48 },
                 "& .MuiTabs-flexContainer": {
                   width: "100%",
                 },
                 "& .MuiTab-root": {
-                  minHeight: { xs: 44, md: 48 },
-                  py: { xs: 0.75, md: 1 },
-                  px: { xs: 0.5, sm: 1, md: 2 },
-                  minWidth: { xs: 0, md: 90 },
+                  minHeight: { xs: 44, md: 40, lg: 48 },
+                  py: { xs: 0.75, md: 0.5, lg: 1 },
+                  px: { xs: 0.5, sm: 1, md: 1, lg: 2 },
+                  minWidth: { xs: 0, md: "auto", lg: 90 },
                   textTransform: "none",
                   fontWeight: 600,
-                  fontSize: { xs: "0.85rem", md: "0.875rem" },
+                  fontSize: { xs: "0.85rem", md: "0.825rem", lg: "0.875rem" },
                   whiteSpace: "nowrap",
                 },
               }}
@@ -171,39 +177,91 @@ export default function TeamSlotDetail({
           </Box>
         )}
         {member && (
-          <Stack direction="row" spacing={1} sx={{ display: { xs: "none", md: "flex" } }}>
-            {isAuthenticated && (
-              <Button
-                variant="outlined"
-                onClick={() => handleOpenDialog("box")}
-                startIcon={<AllInboxRoundedIcon />}
-                size="small"
-              >
-                {t("damageCalc.loadFromBox")}
-              </Button>
+          <Stack
+            direction="row"
+            spacing={{ md: 0.5, lg: 1 }}
+            sx={{
+              display: { xs: "none", md: "flex" },
+              flexShrink: 0,
+              ml: "auto",
+              alignItems: "center",
+            }}
+          >
+            {isTablet ? (
+              <>
+                {isAuthenticated && (
+                  <Tooltip title={t("damageCalc.loadFromBox")}>
+                    <IconButton
+                      size="small"
+                      aria-label={t("damageCalc.loadFromBox")}
+                      onClick={() => handleOpenDialog("box")}
+                    >
+                      <AllInboxRoundedIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                {isAuthenticated && (
+                  <Tooltip title={t("box.saveToBox")}>
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      aria-label={t("box.saveToBox")}
+                      onClick={() => {
+                        saveToBox(member);
+                        setSavedSnackbar(true);
+                      }}
+                    >
+                      <SaveOutlinedIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                <Tooltip title={t("teamBuilder.delete")}>
+                  <IconButton
+                    size="small"
+                    color="error"
+                    aria-label={t("teamBuilder.delete")}
+                    onClick={() => setDeleteDialogOpen(true)}
+                  >
+                    <DeleteOutlineIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </>
+            ) : (
+              <>
+                {isAuthenticated && (
+                  <Button
+                    variant="outlined"
+                    onClick={() => handleOpenDialog("box")}
+                    startIcon={<AllInboxRoundedIcon />}
+                    size="small"
+                  >
+                    {t("damageCalc.loadFromBox")}
+                  </Button>
+                )}
+                {isAuthenticated && (
+                  <Button
+                    variant="contained"
+                    onClick={() => {
+                      saveToBox(member);
+                      setSavedSnackbar(true);
+                    }}
+                    startIcon={<SaveOutlinedIcon />}
+                    size="small"
+                  >
+                    {t("box.saveToBox")}
+                  </Button>
+                )}
+                <Button
+                  variant="outlined"
+                  color="error"
+                  onClick={() => setDeleteDialogOpen(true)}
+                  startIcon={<DeleteOutlineIcon />}
+                  size="small"
+                >
+                  {t("teamBuilder.delete")}
+                </Button>
+              </>
             )}
-            {isAuthenticated && (
-              <Button
-                variant="contained"
-                onClick={() => {
-                  saveToBox(member);
-                  setSavedSnackbar(true);
-                }}
-                startIcon={<SaveOutlinedIcon />}
-                size="small"
-              >
-                {t("box.saveToBox")}
-              </Button>
-            )}
-            <Button
-              variant="outlined"
-              color="error"
-              onClick={() => setDeleteDialogOpen(true)}
-              startIcon={<DeleteOutlineIcon />}
-              size="small"
-            >
-              {t("teamBuilder.delete")}
-            </Button>
           </Stack>
         )}
       </Stack>
