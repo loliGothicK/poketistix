@@ -82,7 +82,7 @@ export default withContentCollections(
     widenClientFileUpload: true,
 
     sourcemaps: {
-      deleteSourcemapsAfterUpload: true,
+      delete: true,
     },
 
     errorHandler: (err) => {

@@ -289,4 +289,50 @@ describe("optimizeBulk", () => {
       expect(fallbackResult.score).toBeCloseTo(normalResult.score, 5);
     });
   });
+
+  describe("Item multipliers (Assault Vest)", () => {
+    it("automatically applies 1.5x SpD multiplier when holding assault-vest", () => {
+      const baseStats = { hp: 100, def: 100, spd: 100 };
+      const nature = { plus: null, minus: null };
+      const pool = 64;
+
+      const manualSpdResult = optimizeBulk(baseStats, nature, pool, {
+        physicalRatio: 0.5,
+        optimizeNature: false,
+        spdMultiplier: 1.5,
+      });
+
+      const assaultVestResult = optimizeBulk(baseStats, nature, pool, {
+        physicalRatio: 0.5,
+        optimizeNature: false,
+        item: "assault-vest",
+      });
+
+      expect(assaultVestResult.evs).toEqual(manualSpdResult.evs);
+      expect(assaultVestResult.score).toBeCloseTo(manualSpdResult.score, 5);
+      expect(assaultVestResult.evs.def).toBeGreaterThan(assaultVestResult.evs.spd);
+    });
+
+    it("stacks assault-vest 1.5x SpD multiplier with manual spdMultiplier", () => {
+      const baseStats = { hp: 100, def: 100, spd: 100 };
+      const nature = { plus: null, minus: null };
+      const pool = 64;
+
+      const combinedManual = optimizeBulk(baseStats, nature, pool, {
+        physicalRatio: 0.5,
+        optimizeNature: false,
+        spdMultiplier: 2.25,
+      });
+
+      const stackedResult = optimizeBulk(baseStats, nature, pool, {
+        physicalRatio: 0.5,
+        optimizeNature: false,
+        spdMultiplier: 1.5,
+        item: "assault-vest",
+      });
+
+      expect(stackedResult.evs).toEqual(combinedManual.evs);
+      expect(stackedResult.score).toBeCloseTo(combinedManual.score, 5);
+    });
+  });
 });

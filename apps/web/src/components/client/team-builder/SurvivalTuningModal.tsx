@@ -25,6 +25,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@mui/material/styles";
 import { championsPokemonList, type ChampionsPokemon } from "@/data/champions-pokemon";
+import { itemById } from "@/data/items";
+import { abilityById } from "@/data/abilities";
 import { moveById, moveByIdentifier } from "@/data/moves";
 import { typeIcon } from "@/lib/image";
 import { type EV } from "@/types/pokemon";
@@ -137,6 +139,11 @@ export function SurvivalTuningModal({
       natureObj[isPhysical ? "atk" : "spa"] = 1.1;
     }
 
+    const defenderItemIdentifier =
+      ongoing.item !== null ? (itemById.get(ongoing.item)?.identifier ?? null) : null;
+    const defenderAbilityIdentifier =
+      ongoing.ability !== null ? (abilityById.get(ongoing.ability)?.identifier ?? null) : null;
+
     const ctx: SurvivalTuningContext = {
       attacker: {
         identifier: opponentPokemon.identifier,
@@ -168,7 +175,8 @@ export function SurvivalTuningModal({
           def: activePokemon.status[2],
           spd: activePokemon.status[4],
         },
-        item: ongoing.item ? String(ongoing.item) : null,
+        item: defenderItemIdentifier,
+        ability: defenderAbilityIdentifier,
       },
       environment: {
         weather,
@@ -213,12 +221,8 @@ export function SurvivalTuningModal({
         defender: {
           identifier: activePokemon.identifier,
           move: null,
-          ability: activePokemon.abilities[0]
-            ? typeof activePokemon.abilities[0] === "string"
-              ? activePokemon.abilities[0]
-              : null
-            : null,
-          item: ongoing.item ? String(ongoing.item) : null,
+          ability: defenderAbilityIdentifier,
+          item: defenderItemIdentifier,
           boosts: {},
           evHp: ongoing.evs?.hp ?? 0,
           evAtk: 0,

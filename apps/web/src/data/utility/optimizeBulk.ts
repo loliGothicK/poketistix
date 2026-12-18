@@ -37,6 +37,20 @@ export interface BulkOptimizationOptions {
    * デフォルトは 1.0
    */
   spdMultiplier?: number;
+  /**
+   * 持ち物識別子 (例: "assault-vest" で特防 1.5倍を自動適用)
+   */
+  item?: string | null;
+}
+
+export function getItemBulkMultipliers(item?: string | null): {
+  defMultiplier: number;
+  spdMultiplier: number;
+} {
+  if (item === "assault-vest") {
+    return { defMultiplier: 1.0, spdMultiplier: 1.5 };
+  }
+  return { defMultiplier: 1.0, spdMultiplier: 1.0 };
 }
 
 export interface BulkOptimizationResult {
@@ -140,8 +154,13 @@ export function optimizeBulk(
   const minB = Math.max(0, Math.min(MAX_EV_PER_STAT, options?.minEvs?.def ?? 0));
   const minD = Math.max(0, Math.min(MAX_EV_PER_STAT, options?.minEvs?.spd ?? 0));
 
-  const defMult = options?.defMultiplier && options.defMultiplier > 0 ? options.defMultiplier : 1.0;
-  const spdMult = options?.spdMultiplier && options.spdMultiplier > 0 ? options.spdMultiplier : 1.0;
+  const itemMultipliers = getItemBulkMultipliers(options?.item);
+  const defMult =
+    (options?.defMultiplier && options.defMultiplier > 0 ? options.defMultiplier : 1.0) *
+    itemMultipliers.defMultiplier;
+  const spdMult =
+    (options?.spdMultiplier && options.spdMultiplier > 0 ? options.spdMultiplier : 1.0) *
+    itemMultipliers.spdMultiplier;
 
   const isNaturePlusSpecified = Boolean(nature.plus);
   const shouldOptimizeNature = !isNaturePlusSpecified && (options?.optimizeNature ?? true);

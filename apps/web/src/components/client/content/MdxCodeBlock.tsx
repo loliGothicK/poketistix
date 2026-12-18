@@ -53,7 +53,6 @@ function MermaidDiagram({ chart }: { readonly chart: string }) {
           startOnLoad: false,
           securityLevel: "strict",
           theme: theme.palette.mode === "dark" ? "dark" : "default",
-          htmlLabels: false,
           flowchart: {
             useMaxWidth: true,
             padding: 16,

@@ -62,7 +62,7 @@ import { SurfaceCard } from "@/components/common/SurfaceCard";
 import { flexRowCenter } from "@/theme/sx";
 import { pokemonById, pokemonList } from "@/data/pokemon";
 import { championsPokemonList } from "@/data/champions-pokemon";
-import { itemList } from "@/data/items";
+import { itemById, itemList } from "@/data/items";
 import { getItemOptions, getCorrespondingMegaStones } from "./itemOptions";
 import { abilityById } from "@/data/abilities";
 import { moveById } from "@/data/moves";
@@ -74,9 +74,18 @@ import { EV } from "@/types/pokemon";
 import { useBattleData } from "@/hooks/useBattleData";
 import { itemSprite, typeIcon } from "@/lib/image";
 import { Nature, natureObjectToString, natureStringToObject } from "@/data/nature";
-import { Add, Remove, ArrowDropDown, ChangeCircle, Tune, Shield } from "@mui/icons-material";
-import { optimizeBulk } from "@/data/utility/optimizeBulk";
+import {
+  Add,
+  Remove,
+  ArrowDropDown,
+  ChangeCircle,
+  Tune,
+  Shield,
+  GpsFixed,
+} from "@mui/icons-material";
+import { getItemBulkMultipliers, optimizeBulk } from "@/data/utility/optimizeBulk";
 import { SurvivalTuningModal } from "@/components/client/team-builder/SurvivalTuningModal";
+import { OffenseTuningModal } from "@/components/client/team-builder/OffenseTuningModal";
 import {
   makeTeamLintIssuesAtom,
   activeSlotLintIssueAtom,
@@ -311,8 +320,9 @@ export function Training({
   const [defMultiplier, setDefMultiplier] = useState<number>(1.0);
   const [spdMultiplier, setSpdMultiplier] = useState<number>(1.0);
 
-  // --- 仮想敵耐え調整モーダル状態 ---
+  // --- 仮想敵耐え調整・倒し調整モーダル状態 ---
   const [survivalModalOpen, setSurvivalModalOpen] = useState<boolean>(false);
+  const [offenseModalOpen, setOffenseModalOpen] = useState<boolean>(false);
 
   const handleUpdate = (trained: TrainedPokemon) => {
     setOngoing(trained);
@@ -359,6 +369,12 @@ export function Training({
     return MAX_EV_TOTAL - Object.values(ongoing.evs).reduce((a, b) => a + b, 0 as number);
   }, [ongoing]);
 
+  const heldItemIdentifier =
+    ongoing.item !== null ? (itemById.get(ongoing.item)?.identifier ?? null) : null;
+  const itemBulkMultipliers = getItemBulkMultipliers(heldItemIdentifier);
+  const effectiveSpdMultiplier =
+    Math.round(spdMultiplier * itemBulkMultipliers.spdMultiplier * 100) / 100;
+
   const handleOptimizeBulk = () => {
     const baseStats = {
       hp: activePokemon.status[0],
@@ -390,6 +406,7 @@ export function Training({
       physicalRatio,
       defMultiplier,
       spdMultiplier,
+      item: heldItemIdentifier,
       minEvs: {
         hp: ongoing.evs?.hp ?? 0,
         def: ongoing.evs?.def ?? 0,
@@ -1023,7 +1040,30 @@ export function Training({
             >
               <Typography variant="h6">{t("teamBuilder.tabEvSpreads")}</Typography>
 
-              <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+              <Stack
+                direction="row"
+                spacing={0.5}
+                sx={{ alignItems: "center", flexWrap: "wrap", gap: 0.5 }}
+              >
+                <Tooltip title={t("teamBuilder.offenseTuningTooltip")}>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    color="error"
+                    startIcon={<GpsFixed sx={{ fontSize: "1rem" }} />}
+                    onClick={() => setOffenseModalOpen(true)}
+                    sx={{
+                      textTransform: "none",
+                      fontWeight: 600,
+                      px: 1.5,
+                      py: 0.5,
+                      borderRadius: 1.5,
+                    }}
+                  >
+                    {t("teamBuilder.offenseTuning")}
+                  </Button>
+                </Tooltip>
+
                 <Tooltip title={t("teamBuilder.survivalTuningTooltip")}>
                   <Button
                     variant="outlined"
@@ -1238,12 +1278,21 @@ export function Training({
                           variant="caption"
                           sx={{
                             fontWeight: 700,
-                            color: spdMultiplier !== 1.0 ? "primary.main" : "text.primary",
+                            color: effectiveSpdMultiplier !== 1.0 ? "primary.main" : "text.primary",
                           }}
                         >
-                          {spdMultiplier}x
+                          {effectiveSpdMultiplier}x
                         </Typography>
                       </Stack>
+                      {heldItemIdentifier === "assault-vest" && (
+                        <Typography
+                          variant="caption"
+                          color="primary.main"
+                          sx={{ display: "block", mb: 0.75, fontWeight: 600 }}
+                        >
+                          {t("teamBuilder.bulkAssaultVestApplied")}
+                        </Typography>
+                      )}
                       <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
                         {[
                           { label: t("teamBuilder.bulkMultiplierNormal"), value: 1.0 },
@@ -1636,6 +1685,25 @@ export function Training({
         }}
         ongoing={ongoing!}
         activePokemon={activePokemon}
+        remainingEvs={remainingEvs}
+      />
+
+      {/* --- 仮想敵倒し調整 Modal --- */}
+      <OffenseTuningModal
+        open={offenseModalOpen}
+        onClose={() => setOffenseModalOpen(false)}
+        onApply={(stat, ev) => {
+          handleUpdate({
+            ...ongoing,
+            evs: {
+              ...ongoing.evs,
+              [stat]: ev,
+            },
+          });
+        }}
+        ongoing={ongoing!}
+        activePokemon={activePokemon}
+        displayedAbilityId={displayedAbility}
         remainingEvs={remainingEvs}
       />
     </Stack>

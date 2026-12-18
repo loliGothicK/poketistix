@@ -62,6 +62,10 @@ vi.mock("@/components/client/team-builder/SurvivalTuningModal", () => ({
   SurvivalTuningModal: () => null,
 }));
 
+vi.mock("@/components/client/team-builder/OffenseTuningModal", () => ({
+  OffenseTuningModal: () => null,
+}));
+
 const theme = createTheme();
 
 const charizardBase: TrainedPokemon = {
@@ -163,5 +167,46 @@ describe("Training - Mega Evolution ability behavior", () => {
     expect(reorderMoves(charizardWithMoves.moves, 0, 2)).toEqual([76, 182, 257, null]);
     expect(reorderMoves(charizardWithMoves.moves, 2, 0)).toEqual([182, 257, 76, null]);
     expect(reorderMoves(charizardWithMoves.moves, 1, 1)).toEqual([257, 76, 182, null]);
+  });
+
+  it("accounts for Assault Vest 1.5x SpD multiplier when clicking Optimize Bulk", () => {
+    const onUpdateWithoutAv = vi.fn();
+    const onUpdateWithAv = vi.fn();
+    // Incineroar: HP 95, Def 90, SpD 90 (equal Def & SpD base stats)
+    const incineroarBase: TrainedPokemon = {
+      boxId: "box_incineroar",
+      identifier: "incineroar",
+      slug: "incineroar",
+      item: null,
+      ability: 22, // intimidate
+      gender: { fixed: false },
+      nature: { plus: "atk", minus: "spa" },
+      moves: [null, null, null, null],
+      evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+    };
+
+    const { unmount } = render(
+      <ThemeProvider theme={theme}>
+        <Training member={incineroarBase} onUpdate={onUpdateWithoutAv} activeTab={1} />
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByText("teamBuilder.optimizeBulk"));
+    const evsWithoutAv = onUpdateWithoutAv.mock.calls[0][0].evs;
+    unmount();
+
+    render(
+      <ThemeProvider theme={theme}>
+        <Training
+          member={{ ...incineroarBase, item: 680 }} // assault-vest
+          onUpdate={onUpdateWithAv}
+          activeTab={1}
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByText("teamBuilder.optimizeBulk"));
+    const evsWithAv = onUpdateWithAv.mock.calls[0][0].evs;
+
+    expect(evsWithoutAv.def).toBe(evsWithoutAv.spd);
+    expect(evsWithAv.def).toBeGreaterThan(evsWithAv.spd);
   });
 });
