@@ -113,7 +113,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
-    "@vercel/config": "0.16.2",
+    "@vercel/config": "0.16.3",
     "drizzle-kit": "0.31.11",
     "happy-dom": "21.0.4",
     "inquirer": "16.0.0",
