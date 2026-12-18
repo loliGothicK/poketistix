@@ -496,8 +496,8 @@ importers:
         specifier: 7.0.0-dev.20260707.2
         version: 7.0.0-dev.20260707.2
       '@vercel/config':
-        specifier: 0.16.2
-        version: 0.16.2
+        specifier: 0.16.3
+        version: 0.16.3
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
@@ -4143,8 +4143,8 @@ packages:
       vue-router:
         optional: true
 
-  '@vercel/config@0.16.2':
-    resolution: {integrity: sha512-x4eiEePYJn7PUwiGuj+gK7bjLV9skr9DAqxWkpcy0lLnuZ5hcM10qI4/eM/uMwly5vYqVUUe/WvZXBfWVqC60w==}
+  '@vercel/config@0.16.3':
+    resolution: {integrity: sha512-toFd80a3LeRRMGugXCswmGYteWxYdtXrireWJujI/0sK6I1T5JQVCrO8bWIganb3ZXOz3ZT+IIuDXePrz6a21w==}
     hasBin: true
 
   '@vercel/routing-utils@6.6.4':
@@ -9215,7 +9215,7 @@ snapshots:
       next: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
 
-  '@vercel/config@0.16.2':
+  '@vercel/config@0.16.3':
     dependencies:
       '@vercel/routing-utils': 6.6.4
       pretty-cache-header: 1.0.0
