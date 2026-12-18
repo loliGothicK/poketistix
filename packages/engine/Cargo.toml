@@ -17,14 +17,14 @@ damage-calc = { path = "../damage-calc" }
 pkmn-meta = { path = "../pkmn-meta" }
 kifu = { path = "../kifu" }
 deriving_via = { workspace = true }
-rand = "0.10.4"
+rand = "0.10.5"
 getrandom = { version = "*", features = ["wasm_js"] }
 serde = { workspace = true }
 tsify = { workspace = true }
 typed-builder = { workspace = true }
 derive-getters = { workspace = true }
 wasm-bindgen = { workspace = true }
-indexmap = "2.14.2"
+indexmap = "2.15.0"
 itertools = { workspace = true }
 
 [dev-dependencies]

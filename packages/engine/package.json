@@ -36,11 +36,11 @@
     "rand": "0.0.4"
   },
   "devDependencies": {
-    "@pkmn/mods": "0.11.0",
+    "@pkmn/mods": "0.11.3",
     "@pkmn/sim": "catalog:",
     "@poketistix/data": "workspace:*",
     "@types/node": "catalog:",
-    "glob": "15.0.0",
+    "glob": "15.0.5",
     "outdent": "catalog:",
     "oxfmt": "catalog:",
     "oxlint-plugin-eslint": "catalog:",

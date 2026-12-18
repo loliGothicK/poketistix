@@ -8,10 +8,10 @@
     "check": "npx tsc --noEmit"
   },
   "dependencies": {
-    "hono": "4.13.23"
+    "hono": "5.0.3"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261201.1",
+    "@cloudflare/workers-types": "5.20261216.1",
     "typescript": "catalog:",
     "wrangler": "catalog:"
   }

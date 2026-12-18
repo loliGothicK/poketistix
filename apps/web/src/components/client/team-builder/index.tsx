@@ -79,7 +79,11 @@ const Main = styled("main", { shouldForwardProp: (prop) => prop !== "open" })<{
   readonly open?: boolean;
 }>(({ theme, open }) => ({
   flexGrow: 1,
-  padding: theme.spacing(3),
+  minWidth: 0,
+  padding: theme.spacing(1.5),
+  [theme.breakpoints.up("lg")]: {
+    padding: theme.spacing(3),
+  },
   height: "100%",
   overflowY: "auto",
   transition: theme.transitions.create("margin", {
@@ -526,6 +530,7 @@ export default function TeamBuilderPage({
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage ?? "ja";
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isTablet = useMediaQuery(theme.breakpoints.between("md", "lg"));
   const searchParams = useSearchParams();
   const router = useRouter();
   const slotParam = searchParams.get("slot");
@@ -542,6 +547,7 @@ export default function TeamBuilderPage({
     effectiveSlot >= 0 &&
     effectiveSlot < MAX_TEAM_SIZE;
   const [drawerOpen, setDrawerOpen] = useAtom(drawerOpenAtom);
+  const isCompactOverview = isTablet && drawerOpen;
   const mobileView = searchParams.get("view") === "overview" ? "overview" : "list";
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [diagnostics, setDiagnostics] = useState<Diagnostics>({
@@ -764,12 +770,12 @@ export default function TeamBuilderPage({
         {!isMobile && (
           <>
             <AppBar open={drawerOpen}>
-              <Toolbar>
+              <Toolbar sx={{ px: { md: 1.5, lg: 3 }, gap: { md: 0.5, lg: 0 } }}>
                 <IconButton
                   color="inherit"
                   onClick={() => setDrawerOpen(true)}
                   edge="start"
-                  sx={[{ mr: 2 }, drawerOpen && { display: "none" }]}
+                  sx={[{ mr: { md: 1, lg: 2 } }, drawerOpen && { display: "none" }]}
                 >
                   <MenuIcon />
                 </IconButton>
@@ -777,7 +783,15 @@ export default function TeamBuilderPage({
                   {t("teamBuilder.title")}
                 </Typography>
                 {activeTeam && (
-                  <Box sx={{ display: "flex", gap: 1 }}>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: { md: 0.5, lg: 1 },
+                      flexShrink: 0,
+                      "& .MuiButton-root": { whiteSpace: "nowrap" },
+                    }}
+                  >
                     <FormControlLabel
                       control={
                         <Switch checked={isLintOn} onChange={() => setIsLintOn(!isLintOn)} />
@@ -1046,14 +1060,29 @@ export default function TeamBuilderPage({
               </Box>
             </Box>
           ) : (
-            <Grid container spacing={3}>
-              <Grid component={"div"} size={{ xs: 12, md: 3 }} sx={{ minHeight: "100%" }}>
+            <Grid container spacing={{ xs: 2, md: 1.5, lg: 3 }} wrap="nowrap">
+              <Grid
+                component={"div"}
+                size={{ xs: 12, md: "auto", lg: 3 }}
+                sx={(t) => ({
+                  minHeight: "100%",
+                  [t.breakpoints.between("md", "lg")]: {
+                    width: isCompactOverview ? 84 : 264,
+                    flexShrink: 0,
+                  },
+                })}
+              >
                 <TeamOverview
                   activeSlot={hasSelection ? effectiveSlot : undefined}
                   onSelectSlot={handleSelectSlot}
+                  compact={isCompactOverview}
                 />
               </Grid>
-              <Grid component={"div"} size={{ xs: 12, md: 9 }} sx={{ minHeight: "100%" }}>
+              <Grid
+                component={"div"}
+                size={{ xs: 12, md: "grow", lg: 9 }}
+                sx={{ minHeight: "100%", minWidth: 0 }}
+              >
                 {hasSelection ? (
                   <TeamSlotDetail key={effectiveSlot} slot={effectiveSlot!} />
                 ) : (

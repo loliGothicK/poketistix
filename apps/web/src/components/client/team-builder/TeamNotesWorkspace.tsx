@@ -57,7 +57,7 @@ export function TeamNotesWorkspace({ description, onUpdateDescription, isMobile 
         borderRadius: { xs: 0 },
         boxShadow: { xs: "none" },
         bgcolor: { xs: "transparent" },
-        p: { xs: 0, md: 3 },
+        p: { xs: 0, md: 2, lg: 3 },
       }}
     >
       {/* ── デスクトップ用ヘッダー ── */}
@@ -155,7 +155,8 @@ export function TeamNotesWorkspace({ description, onUpdateDescription, isMobile 
       <Tabs
         value={activeTab}
         onChange={(_, v) => setActiveTab(v)}
-        variant={isMobile ? "fullWidth" : "standard"}
+        variant={isMobile ? "fullWidth" : "scrollable"}
+        scrollButtons="auto"
         sx={{
           borderBottom: 1,
           borderColor: "divider",
@@ -163,9 +164,9 @@ export function TeamNotesWorkspace({ description, onUpdateDescription, isMobile 
           "& .MuiTab-root": {
             textTransform: "none",
             fontWeight: 700,
-            fontSize: { xs: "0.82rem", md: "0.95rem" },
+            fontSize: { xs: "0.82rem", md: "0.85rem", lg: "0.95rem" },
             minHeight: { xs: 38, md: 44 },
-            px: { xs: 0.5, md: 2 },
+            px: { xs: 0.5, md: 1.25, lg: 2 },
             minWidth: { xs: "auto", md: 90 },
           },
         }}

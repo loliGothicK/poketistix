@@ -58,12 +58,14 @@ function SortableSlotItem({
   index,
   member,
   isActive,
+  compact = false,
   onNavigate,
 }: {
   readonly id: string;
   readonly index: number;
   readonly member: TrainedPokemon | null;
   readonly isActive: boolean;
+  readonly compact?: boolean;
   readonly onNavigate: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -78,6 +80,122 @@ function SortableSlotItem({
     transition,
   };
 
+  if (compact) {
+    const memberName = member ? t(`pokemon.${member.identifier}.name`) : null;
+    const itemName = member?.item ? t(`items.${itemById.get(member.item)?.identifier}.name`) : null;
+    const tooltipTitle = member
+      ? itemName
+        ? `${memberName} @ ${itemName}`
+        : (memberName ?? "")
+      : t("teamBuilder.emptyMember", { index: index + 1 });
+
+    return (
+      <Grid component="div" size={12} ref={setNodeRef} style={style}>
+        <Tooltip title={tooltipTitle} placement="right" arrow>
+          <Box
+            onClick={onNavigate}
+            data-testid={`team-overview-compact-slot-${index}`}
+            sx={{
+              width: "100%",
+              borderRadius: 1,
+              p: 0.75,
+              border: "1px solid",
+              borderColor: isActive
+                ? theme.palette.primary.main
+                : member
+                  ? theme.palette.divider
+                  : "transparent",
+              bgcolor: isActive
+                ? alpha(theme.palette.primary.main, 0.08)
+                : member
+                  ? "background.paper"
+                  : "transparent",
+              position: "relative",
+              ...flexRowCenter,
+              justifyContent: "center",
+              cursor: "pointer",
+              transition: "all 0.2s ease-in-out",
+              opacity: isDragging ? 0.4 : 1,
+              "&:hover": {
+                borderColor: theme.palette.primary.main,
+              },
+            }}
+          >
+            {member ? (
+              <Box
+                sx={{
+                  width: 48,
+                  height: 48,
+                  minWidth: 48,
+                  minHeight: 48,
+                  maxHeight: 48,
+                  borderRadius: 1.5,
+                  overflow: "hidden",
+                  bgcolor: alpha(theme.palette.primary.main, 0.1),
+                  ...flexRowCenter,
+                  justifyContent: "center",
+                  position: "relative",
+                  flexShrink: 0,
+                }}
+              >
+                <Image
+                  src={`/pokemon/${member.identifier}.png`}
+                  alt={member.identifier}
+                  width={42}
+                  height={42}
+                  style={{ display: "block" }}
+                />
+                {member.item &&
+                  (() => {
+                    const item = itemList.find((i) => i.id === member.item);
+                    return item ? (
+                      <Box
+                        sx={{
+                          position: "absolute",
+                          bottom: 0,
+                          right: 0,
+                          width: 22,
+                          height: 22,
+                          borderRadius: "50%",
+                          bgcolor: "background.paperTint",
+                          boxShadow: 2,
+                          ...flexRowCenter,
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Image
+                          src={itemSprite(item.identifier)}
+                          alt={item.identifier}
+                          width={16}
+                          height={16}
+                        />
+                      </Box>
+                    ) : null;
+                  })()}
+              </Box>
+            ) : (
+              <Box
+                sx={{
+                  width: 48,
+                  height: 48,
+                  border: "1px dashed",
+                  borderColor: theme.palette.dividerSoft,
+                  borderRadius: 1.5,
+                  ...flexRowCenter,
+                  justifyContent: "center",
+                }}
+              >
+                <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                  {index + 1}
+                </Typography>
+              </Box>
+            )}
+          </Box>
+        </Tooltip>
+      </Grid>
+    );
+  }
+
   return (
     <Grid component="div" size={12} ref={setNodeRef} style={style}>
       <Box
@@ -85,7 +203,7 @@ function SortableSlotItem({
           width: "100%",
           borderRadius: 1,
           py: 1,
-          px: 2,
+          px: { xs: 2, md: 1, lg: 2 },
           border: "1px solid",
           borderColor: isActive
             ? theme.palette.primary.main
@@ -125,7 +243,8 @@ function SortableSlotItem({
             cursor: isDragging ? "grabbing" : "grab",
             color: "text.disabled",
             touchAction: "none",
-            mr: 0.5,
+            mr: { xs: 0.5, md: 0.25, lg: 0.5 },
+            p: { md: 0.25, lg: 0.625 },
             flexShrink: 0,
             "&:hover": { color: "text.secondary" },
           }}
@@ -151,11 +270,11 @@ function SortableSlotItem({
               {/* アイコン */}
               <Box
                 sx={{
-                  width: 64,
-                  height: 64,
-                  minWidth: 64,
-                  minHeight: 64,
-                  maxHeight: 64,
+                  width: { xs: 64, md: 48, lg: 64 },
+                  height: { xs: 64, md: 48, lg: 64 },
+                  minWidth: { xs: 64, md: 48, lg: 64 },
+                  minHeight: { xs: 64, md: 48, lg: 64 },
+                  maxHeight: { xs: 64, md: 48, lg: 64 },
                   borderRadius: 2,
                   overflow: "hidden",
                   bgcolor: alpha(theme.palette.primary.main, 0.1),
@@ -164,6 +283,11 @@ function SortableSlotItem({
                   position: "relative",
                   flexShrink: 0,
                   alignSelf: "center",
+                  "& > img": {
+                    maxWidth: "88%",
+                    maxHeight: "88%",
+                    objectFit: "contain",
+                  },
                 }}
               >
                 <Image
@@ -182,8 +306,8 @@ function SortableSlotItem({
                           position: "absolute",
                           bottom: 0,
                           right: 0,
-                          width: 28,
-                          height: 28,
+                          width: { xs: 28, md: 22, lg: 28 },
+                          height: { xs: 28, md: 22, lg: 28 },
                           borderRadius: "50%",
                           bgcolor: "background.paperTint",
                           boxShadow: 2,
@@ -203,7 +327,7 @@ function SortableSlotItem({
               </Box>
 
               {/* テキスト情報 */}
-              <Box sx={{ ml: 2, flexGrow: 1, minWidth: 0 }}>
+              <Box sx={{ ml: { xs: 2, md: 1.25, lg: 2 }, flexGrow: 1, minWidth: 0 }}>
                 <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 700 }} noWrap>
                     {t(`pokemon.${member.identifier}.name`)}
@@ -275,10 +399,12 @@ export default function TeamOverview({
   activeSlot,
   onSelectSlot,
   onBack,
+  compact = false,
 }: {
   readonly activeSlot?: number;
   readonly onSelectSlot?: (slot: number) => void;
   readonly onBack?: () => void;
+  readonly compact?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
@@ -395,8 +521,8 @@ export default function TeamOverview({
         flexDirection: "column",
         borderRadius: { xs: 0 },
         border: { xs: "none" },
-        py: { xs: 1.5, md: 3 },
-        px: { xs: 1, md: 3 },
+        py: compact ? 1.5 : { xs: 1.5, md: 2, lg: 3 },
+        px: compact ? 1 : { xs: 1, md: 1.5, lg: 3 },
       }}
     >
       {/* モバイル用ヘッダー */}
@@ -454,25 +580,29 @@ export default function TeamOverview({
         />
       ) : (
         <>
-          <TextField
-            id="title"
-            label={t("teamBuilder.teamName")}
-            variant="outlined"
-            value={name}
-            onChange={(event) => updateTeamName(event.target.value)}
-            slotProps={{
-              htmlInput: { maxLength: maxNameLength },
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <Typography variant="body2">{`${name.length} / ${maxNameLength}`}</Typography>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
+          {!compact && (
+            <>
+              <TextField
+                id="title"
+                label={t("teamBuilder.teamName")}
+                variant="outlined"
+                value={name}
+                onChange={(event) => updateTeamName(event.target.value)}
+                slotProps={{
+                  htmlInput: { maxLength: maxNameLength },
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <Typography variant="body2">{`${name.length} / ${maxNameLength}`}</Typography>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
 
-          <Divider sx={{ my: 2 }} />
+              <Divider sx={{ my: 2 }} />
+            </>
+          )}
 
           <DndContext
             sensors={sensors}
@@ -480,7 +610,7 @@ export default function TeamOverview({
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-              <Grid container spacing={2}>
+              <Grid container spacing={compact ? 1 : 2}>
                 {team.members.map((member, index) => {
                   const id = sortableIds[index] ?? String(index);
                   return (
@@ -490,6 +620,7 @@ export default function TeamOverview({
                       index={index}
                       member={member}
                       isActive={activeSlot === index}
+                      compact={compact}
                       onNavigate={() => {
                         if (onSelectSlot) {
                           onSelectSlot(index);

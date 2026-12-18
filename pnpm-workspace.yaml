@@ -4,19 +4,19 @@ packages:
   - "workers/*"
 
 catalog:
-  '@pkmn/sim': 0.11.0
-  '@types/node': 26.6.11
+  '@pkmn/sim': 0.11.3
+  '@types/node': 26.6.12
   outdent: 0.8.0
-  oxfmt: 0.81.0
-  oxlint: 1.96.0
-  oxlint-plugin-eslint: 1.96.0
+  oxfmt: 0.83.0
+  oxlint: 1.98.0
+  oxlint-plugin-eslint: 1.98.0
   oxlint-tsgolint: 7.0.2009
   ts-morph: 28.0.0
   typescript: 7.1.2
   vite-plugin-top-level-await: 1.6.0
   vite-plugin-wasm: 3.6.0
   vitest: 5.1.2
-  wrangler: 4.170.0
+  wrangler: 4.175.0
 
 allowBuilds:
   '@sentry/cli': true
