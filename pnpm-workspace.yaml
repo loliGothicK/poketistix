@@ -12,7 +12,7 @@ catalog:
   oxlint-plugin-eslint: 1.96.0
   oxlint-tsgolint: 7.0.2009
   ts-morph: 28.0.0
-  typescript: 7.0.2
+  typescript: 7.1.2
   vite-plugin-top-level-await: 1.6.0
   vite-plugin-wasm: 3.6.0
   vitest: 5.1.2
@@ -155,3 +155,25 @@ minimumReleaseAgeExclude:
   - '@babel/helper-globals@7.29.17'
   - '@babel/helper-string-parser@7.29.17'
   - '@babel/helper-validator-identifier@7.29.17'
+  - '@typescript/typescript-aix-ppc64@7.1.2'
+  - '@typescript/typescript-android-arm64@7.1.2'
+  - '@typescript/typescript-darwin-arm64@7.1.2'
+  - '@typescript/typescript-darwin-x64@7.1.2'
+  - '@typescript/typescript-freebsd-arm64@7.1.2'
+  - '@typescript/typescript-freebsd-x64@7.1.2'
+  - '@typescript/typescript-linux-arm64@7.1.2'
+  - '@typescript/typescript-linux-arm@7.1.2'
+  - '@typescript/typescript-linux-loong64@7.1.2'
+  - '@typescript/typescript-linux-mips64el@7.1.2'
+  - '@typescript/typescript-linux-ppc64@7.1.2'
+  - '@typescript/typescript-linux-riscv64@7.1.2'
+  - '@typescript/typescript-linux-s390x@7.1.2'
+  - '@typescript/typescript-linux-x64@7.1.2'
+  - '@typescript/typescript-netbsd-arm64@7.1.2'
+  - '@typescript/typescript-netbsd-x64@7.1.2'
+  - '@typescript/typescript-openbsd-arm64@7.1.2'
+  - '@typescript/typescript-openbsd-x64@7.1.2'
+  - '@typescript/typescript-sunos-x64@7.1.2'
+  - '@typescript/typescript-win32-arm64@7.1.2'
+  - '@typescript/typescript-win32-x64@7.1.2'
+  - typescript@7.1.2

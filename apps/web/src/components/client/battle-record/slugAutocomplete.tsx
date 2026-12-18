@@ -67,6 +67,7 @@ const DAMAGE_CALC_ITEM_MULTIPLIERS: Record<string, string> = {
   metronome: "×1.2〜2.0",
   "choice-scarf": "",
   "iron-ball": "",
+  "sitrus-berry": "",
 };
 
 export const useDamageCalcItemOptions = (): readonly SlugOption[] => {

@@ -22,7 +22,7 @@ import SportsKabaddiRoundedIcon from "@mui/icons-material/SportsKabaddiRounded";
 import NatureRoundedIcon from "@mui/icons-material/NatureRounded";
 import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
 import { SurfaceCard } from "@/components/common/SurfaceCard";
-import type { Weather, Terrain } from "@/lib/damage";
+import { analyzeMultiHitKO, type Weather, type Terrain } from "@/lib/damage";
 import { PokemonPanel } from "./PokemonPanel";
 import { ResultPanel, HpBar } from "./ResultPanel";
 import type { PokemonPanelState, DamageCalcResult } from "./useDamageCalcPage";
@@ -317,34 +317,78 @@ function MobileResultSummary({ result }: MobileResultSummaryProps) {
   }
 
   const hasAnalysis = analysis !== undefined;
+  const { hitCount, hitCountAlreadyMerged } = result;
+  const isMultiHit = hitCount !== undefined && hitCount.max > 1;
+  const effectiveHits = hitCount?.max ?? 1;
+  const displayHits = hitCountAlreadyMerged ? (hitCount?.min ?? effectiveHits) : effectiveHits;
 
-  // KO chip calculation (single-hit only for the summary strip)
+  const defHp =
+    result.defenderMaxHp ??
+    (hasAnalysis && analysis.minPercent > 0
+      ? Math.round((output.min / analysis.minPercent) * 100)
+      : undefined);
+
+  const koAnalysis =
+    hasAnalysis && defHp !== undefined
+      ? analyzeMultiHitKO({
+          output,
+          maxHp: defHp,
+          hits: effectiveHits,
+          hitCountAlreadyMerged,
+          sitrus: result.sitrusBerry,
+        })
+      : null;
+
   let koLabel: string | null = null;
   let koColor: "error" | "warning" | "default" = "default";
-  if (hasAnalysis) {
-    const defHp =
-      analysis.minPercent > 0 ? Math.round((output.min / analysis.minPercent) * 100) : undefined;
-    if (defHp) {
-      const minKO = output.max > 0 ? Math.ceil(defHp / output.max) : Infinity;
-      const maxKO = output.min > 0 ? Math.ceil(defHp / output.min) : Infinity;
-      const ohkoChance = output.rolls.filter((r) => r >= defHp).length / output.rolls.length;
-      if (minKO === 1 && ohkoChance === 1) {
-        koLabel = t("damageCalc.ohko");
-        koColor = "error";
-      } else if (minKO === 1 && ohkoChance > 0) {
-        koLabel = t("damageCalc.ohkoChance", { chance: Math.round(ohkoChance * 100) });
-        koColor = "warning";
-      } else if (minKO === maxKO) {
-        koLabel = t("damageCalc.guaranteedKO", { n: minKO });
-        koColor = minKO === 2 ? "warning" : "default";
-      } else {
-        koLabel = t("damageCalc.possibleKO", { n: minKO });
-      }
+  if (koAnalysis) {
+    const { minActionsToKO: minKO, maxActionsToKO: maxKO, ohkoChance } = koAnalysis;
+    if (minKO === Infinity) {
+      koLabel = t("damageCalc.immune");
+    } else if (minKO === 1 && ohkoChance === 1) {
+      koLabel = t("damageCalc.ohko");
+      koColor = "error";
+    } else if (minKO === 1 && ohkoChance > 0) {
+      koLabel = t("damageCalc.ohkoChance", { chance: Math.round(ohkoChance * 100) });
+      koColor = "warning";
+    } else if (minKO === maxKO) {
+      koLabel = t("damageCalc.guaranteedKO", { n: minKO });
+      koColor = minKO === 2 ? "warning" : "default";
+    } else {
+      koLabel = t("damageCalc.possibleKO", { n: minKO });
     }
   }
 
-  const barMin = hasAnalysis ? analysis.minPercent : 0;
-  const barMax = hasAnalysis ? analysis.maxPercent : 0;
+  const totalMin = koAnalysis
+    ? koAnalysis.totalMin
+    : hitCountAlreadyMerged
+      ? output.min
+      : output.min * effectiveHits;
+  const totalMax = koAnalysis
+    ? koAnalysis.totalMax
+    : hitCountAlreadyMerged
+      ? output.max
+      : output.max * effectiveHits;
+  const barMin = koAnalysis
+    ? koAnalysis.effectiveMinPercent
+    : hasAnalysis
+      ? analysis.minPercent
+      : 0;
+  const barMax = koAnalysis
+    ? koAnalysis.effectiveMaxPercent
+    : hasAnalysis
+      ? analysis.maxPercent
+      : 0;
+  const displayMinPercent = koAnalysis
+    ? koAnalysis.totalMinPercent
+    : hasAnalysis
+      ? analysis.minPercent
+      : undefined;
+  const displayMaxPercent = koAnalysis
+    ? koAnalysis.totalMaxPercent
+    : hasAnalysis
+      ? analysis.maxPercent
+      : undefined;
 
   return (
     <Box sx={{ px: 2, py: 1.5 }}>
@@ -352,14 +396,43 @@ function MobileResultSummary({ result }: MobileResultSummaryProps) {
         direction="row"
         sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: hasAnalysis ? 1.5 : 0 }}
       >
-        <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1 }}>
-          {t("damageCalc.damageRange", { min: output.min, max: output.max })}
+        <Typography
+          variant="h6"
+          sx={{
+            display: "inline-flex",
+            flexWrap: "wrap",
+            alignItems: "baseline",
+            columnGap: 0.5,
+            rowGap: 0.25,
+            fontWeight: 700,
+            lineHeight: 1.15,
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          {isMultiHit ? (
+            <>
+              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                {t("damageCalc.totalDamageRange", { min: totalMin, max: totalMax })}
+              </Box>
+              <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                {t("damageCalc.hitsSuffix", { hits: displayHits })}
+              </Box>
+            </>
+          ) : (
+            <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+              {t("damageCalc.damageRange", { min: output.min, max: output.max })}
+            </Box>
+          )}
         </Typography>
-        {hasAnalysis && (
-          <Typography variant="body2" color="text.secondary">
+        {hasAnalysis && displayMinPercent !== undefined && displayMaxPercent !== undefined && (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}
+          >
             {t("damageCalc.percentRange", {
-              minPercent: analysis.minPercent,
-              maxPercent: analysis.maxPercent,
+              minPercent: displayMinPercent,
+              maxPercent: displayMaxPercent,
             })}
           </Typography>
         )}
@@ -407,6 +480,7 @@ type CalcSummary = {
   readonly isCrit: boolean;
   readonly screens: { reflect: boolean; lightScreen: boolean; auroraVeil: boolean };
   readonly attackerItem: string | null;
+  readonly defenderItem?: string | null;
   readonly attackerConditions: Readonly<Record<string, boolean>>;
   readonly defenderConditions: Readonly<Record<string, boolean>>;
 };

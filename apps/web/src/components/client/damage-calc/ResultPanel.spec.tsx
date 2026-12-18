@@ -13,6 +13,12 @@ const resources = {
         result: "Result",
         isCrit: "Crit",
         damageRange: "{{min}}–{{max}}",
+        totalDamageRange: "Total {{min}} – {{max}}",
+        hitsSuffix: "(×{{hits}} hits)",
+        sitrusBerryIncluded: "w/ Sitrus Berry (+{{heal}} HP)",
+        perHit: "(per hit)",
+        hitCount: "Hits",
+        rollsPerHit: "Damage Rolls (per hit)",
         percentRange: "({{minPercent}}%–{{maxPercent}}%)",
         ohko: "Guaranteed OHKO",
         ohkoChance: "OHKO ({{chance}}%)",
@@ -164,5 +170,50 @@ describe("ResultPanel", () => {
     expect(screen.queryByText(/Sp\.Atk/)).toBeNull();
     expect(screen.queryByText(/Spe32/)).toBeNull();
     expect(screen.queryByText(/Sp\.Def/)).toBeNull();
+  });
+
+  it("keeps multi-hit total damage and hits suffix in nowrap spans and reflects Sitrus Berry KO", () => {
+    const theme = createTheme();
+    const multiHitResult: DamageCalcResult = {
+      output: {
+        min: 78,
+        max: 94,
+        rolls: [78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 94],
+      },
+      analysis: {
+        min: 78,
+        max: 94,
+        minPercent: 57.8,
+        maxPercent: 69.6,
+        minHitsToKO: 2,
+        maxHitsToKO: 2,
+        guaranteed: true,
+        ohkoChance: 0,
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      missingReason: null,
+      hitCount: { min: 2, max: 2 },
+      hitCountAlreadyMerged: false,
+      defenderMaxHp: 135,
+      sitrusBerry: { active: true, healAmount: 33, threshold: 67 },
+    };
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ThemeProvider theme={theme}>
+          <ResultPanel result={multiHitResult} isCrit={false} onCritChange={vi.fn()} />
+        </ThemeProvider>
+      </I18nextProvider>,
+    );
+
+    const totalEl = screen.getByText("Total 156 – 188");
+    const suffixEl = screen.getByText("(×2 hits)");
+    expect(getComputedStyle(totalEl).whiteSpace).toBe("nowrap");
+    expect(getComputedStyle(suffixEl).whiteSpace).toBe("nowrap");
+    expect(screen.getByText("w/ Sitrus Berry (+33 HP)")).toBeDefined();
+    // 10/16 = 62.5% -> rounds to 63%
+    expect(screen.getByText("OHKO (63%)")).toBeDefined();
   });
 });

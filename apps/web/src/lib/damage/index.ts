@@ -11,8 +11,8 @@ export {
   terrainDefensiveModifier,
 } from "./modifiers";
 export type { Weather, Terrain, ScreenState } from "./modifiers";
-export { analyze } from "./analysis";
-export type { DamageAnalysis } from "./analysis";
+export { analyze, analyzeMultiHitKO, resolveSitrusBerryConfig } from "./analysis";
+export type { DamageAnalysis, MultiHitKOAnalysis, SitrusBerryConfig } from "./analysis";
 export {
   getMoveMechanics,
   resolveFieldReactiveMove,

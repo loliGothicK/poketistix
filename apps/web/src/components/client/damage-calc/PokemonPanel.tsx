@@ -236,9 +236,12 @@ export function PokemonPanel({
 
   return (
     <SurfaceCard
-      sx={[{ px: { xs: 2, md: 2.5 }, py: 2.5 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      sx={[
+        { px: { xs: 2, md: 1.5, lg: 2.5 }, py: { xs: 2.5, md: 1.5, lg: 2.5 } },
+        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+      ]}
     >
-      <Stack spacing={2}>
+      <Stack spacing={{ xs: 2, md: 1.25, lg: 2 }}>
         {/* Header */}
         <Stack
           direction="row"
@@ -435,7 +438,7 @@ export function PokemonPanel({
               <Stack
                 key={statKey}
                 direction="row"
-                sx={{ alignItems: "center", gap: { xs: 0.5, md: 1 }, flexWrap: "nowrap" }}
+                sx={{ alignItems: "center", gap: { xs: 0.5, md: 0.5, lg: 1 }, flexWrap: "nowrap" }}
               >
                 <EvField
                   statLabel={t(meta.labelKey)}
@@ -510,7 +513,7 @@ export function PokemonPanel({
                     max={100}
                     step={1}
                     size="small"
-                    width={{ xs: 72, md: 140 }}
+                    width={{ xs: 72, md: 96, lg: 140 }}
                     onValueChange={(v) =>
                       onChange((prev) => ({ ...prev, hpPercent: v == null ? 100 : v }))
                     }
@@ -524,7 +527,7 @@ export function PokemonPanel({
                     max={6}
                     step={1}
                     size="small"
-                    width={{ xs: 72, md: 96 }}
+                    width={{ xs: 72, md: 76, lg: 96 }}
                     format={{ signDisplay: "exceptZero" }}
                     onValueChange={(v) =>
                       onChange((prev) => ({
@@ -748,7 +751,7 @@ function EvField({
       sx={{
         display: "flex",
         alignItems: "center",
-        gap: { xs: 0.5, md: 1 },
+        gap: { xs: 0.5, md: 0.5, lg: 1 },
         flexGrow: grow ? 1 : 0,
         flexWrap: "nowrap",
       }}
@@ -782,12 +785,12 @@ function EvField({
           }
         }}
         sx={{
-          width: { xs: 52, md: 72 }, // Slightly wider on xs to fit label better
+          width: { xs: 52, md: 58, lg: 72 }, // Slightly wider on xs to fit label better
           "& .MuiInputBase-input": {
             fontWeight: 800,
             fontVariantNumeric: "tabular-nums",
             textAlign: "center",
-            px: { xs: 0.5, md: 1.5 },
+            px: { xs: 0.5, md: 0.5, lg: 1.5 },
           },
         }}
       />
@@ -886,14 +889,14 @@ function EvField({
           },
         }}
         sx={{
-          width: { xs: 82, md: 92 },
+          width: { xs: 82, md: 82, lg: 92 },
           "& .MuiOutlinedInput-root": {
             pr: 0,
           },
           "& .MuiInputBase-input": {
             textAlign: "center",
             fontVariantNumeric: "tabular-nums",
-            px: { xs: 0.5, md: 0.75 },
+            px: { xs: 0.5, md: 0.5, lg: 0.75 },
           },
         }}
       />
@@ -912,9 +915,9 @@ function EvField({
           <ToggleButton
             value={1.1}
             sx={{
-              px: { xs: 0.5, md: 1 },
+              px: { xs: 0.5, md: 0.5, lg: 1 },
               py: 0,
-              minWidth: { xs: 26, md: "auto" },
+              minWidth: { xs: 26, md: 26, lg: "auto" },
               color: natureValue === 1.1 ? "error.main" : "inherit",
               "&.Mui-selected": {
                 backgroundColor: "error.main",
@@ -923,14 +926,14 @@ function EvField({
               },
             }}
           >
-            <AddIcon sx={{ fontSize: { xs: 16, md: 20 } }} />
+            <AddIcon sx={{ fontSize: { xs: 16, md: 16, lg: 20 } }} />
           </ToggleButton>
           <ToggleButton
             value={0.9}
             sx={{
-              px: { xs: 0.5, md: 1 },
+              px: { xs: 0.5, md: 0.5, lg: 1 },
               py: 0,
-              minWidth: { xs: 26, md: "auto" },
+              minWidth: { xs: 26, md: 26, lg: "auto" },
               color: natureValue === 0.9 ? "info.main" : "inherit",
               "&.Mui-selected": {
                 backgroundColor: "info.main",
@@ -939,7 +942,7 @@ function EvField({
               },
             }}
           >
-            <RemoveIcon sx={{ fontSize: { xs: 16, md: 20 } }} />
+            <RemoveIcon sx={{ fontSize: { xs: 16, md: 16, lg: 20 } }} />
           </ToggleButton>
         </ToggleButtonGroup>
       )}

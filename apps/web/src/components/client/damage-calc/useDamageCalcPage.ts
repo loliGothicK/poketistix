@@ -3,10 +3,12 @@ import { useDamageCalc, type UseDamageCalcResult } from "@/hooks/useDamageCalc";
 import {
   getMoveMechanics,
   resolveDamageInput,
+  resolveSitrusBerryConfig,
   type Weather,
   type Terrain,
   type DamageInput,
   type PokemonPanelState,
+  type SitrusBerryConfig,
 } from "@/lib/damage";
 import { championsPokemonByIdentifier } from "@/data/champions-pokemon";
 import { moveByIdentifier } from "@/data/moves";
@@ -29,6 +31,10 @@ export type DamageCalcResult = {
    * multiplying the roll numbers.
    */
   readonly hitCountAlreadyMerged: boolean;
+  /** Exact defender max HP (avoids rounding error from back-calculating via minPercent). */
+  readonly defenderMaxHp?: number;
+  /** Sitrus Berry trigger configuration for the defender, if applicable. */
+  readonly sitrusBerry?: SitrusBerryConfig;
 };
 
 const defaultPanel: PokemonPanelState = {
@@ -145,6 +151,17 @@ export function useDamageCalcPage() {
     damageInput !== null,
   );
 
+  const sitrusBerry = useMemo(() => {
+    if (defenderMaxHp === undefined) return undefined;
+    return resolveSitrusBerryConfig({
+      maxHp: defenderMaxHp,
+      defenderItem: defender.item,
+      defenderAbility: defender.ability,
+      attackerAbility: attacker.ability,
+      moveId: attacker.move,
+    });
+  }, [defenderMaxHp, defender.item, defender.ability, attacker.ability, attacker.move]);
+
   const result: DamageCalcResult = {
     output,
     analysis,
@@ -154,6 +171,8 @@ export function useDamageCalcPage() {
     missingReason,
     hitCount: activeMoveHitCount,
     hitCountAlreadyMerged: activeMoveHitCountAlreadyMerged,
+    defenderMaxHp,
+    sitrusBerry,
   };
 
   return {

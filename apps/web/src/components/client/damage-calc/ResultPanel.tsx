@@ -21,7 +21,7 @@ import type { TFunction } from "i18next";
 import { useState } from "react";
 import { SurfaceCard } from "@/components/common/SurfaceCard";
 import { moveByIdentifier } from "@/data/moves";
-import { getMoveMechanics, type StatKey } from "@/lib/damage";
+import { analyzeMultiHitKO, getMoveMechanics, type StatKey } from "@/lib/damage";
 import { flexRowCenter } from "@/theme/sx";
 import type { DamageCalcResult } from "./useDamageCalcPage";
 
@@ -41,6 +41,7 @@ type CalcSummary = {
   readonly isCrit: boolean;
   readonly screens: { reflect: boolean; lightScreen: boolean; auroraVeil: boolean };
   readonly attackerItem: string | null;
+  readonly defenderItem?: string | null;
   readonly attackerConditions: Readonly<Record<string, boolean>>;
   readonly defenderConditions: Readonly<Record<string, boolean>>;
 };
@@ -135,58 +136,60 @@ export function ResultPanel({
   const hasAnalysis = analysis !== undefined;
 
   const effectiveHits = hitCountAlreadyMerged ? hitMax : selectedHits;
+  const displayHits = hitCountAlreadyMerged ? hitMin : effectiveHits;
   const defHp =
-    hasAnalysis && analysis.minPercent > 0
+    result.defenderMaxHp ??
+    (hasAnalysis && analysis.minPercent > 0
       ? Math.round((output.min / analysis.minPercent) * 100)
-      : undefined;
+      : undefined);
 
-  const totalMin = hitCountAlreadyMerged ? output.min : output.min * effectiveHits;
-  const totalMax = hitCountAlreadyMerged ? output.max : output.max * effectiveHits;
-  const totalMinPercent = defHp ? parseFloat(((totalMin / defHp) * 100).toFixed(1)) : undefined;
-  const totalMaxPercent = defHp ? parseFloat(((totalMax / defHp) * 100).toFixed(1)) : undefined;
+  const koAnalysis =
+    hasAnalysis && defHp !== undefined
+      ? analyzeMultiHitKO({
+          output,
+          maxHp: defHp,
+          hits: effectiveHits,
+          hitCountAlreadyMerged,
+          sitrus: result.sitrusBerry,
+        })
+      : null;
 
-  const koLabel = hasAnalysis
-    ? (() => {
-        const safeHp = defHp ?? 1;
-        const minKO = totalMax > 0 ? Math.ceil(safeHp / totalMax) : Infinity;
-        const maxKO = totalMin > 0 ? Math.ceil(safeHp / totalMin) : Infinity;
-        const ohkoRolls = output.rolls.filter((r) => {
-          const total = hitCountAlreadyMerged ? r : r * effectiveHits;
-          return total >= safeHp;
-        }).length;
-        return getKOLabel(minKO, maxKO, ohkoRolls / output.rolls.length, t);
-      })()
+  const totalMin = koAnalysis
+    ? koAnalysis.totalMin
+    : hitCountAlreadyMerged
+      ? output.min
+      : output.min * effectiveHits;
+  const totalMax = koAnalysis
+    ? koAnalysis.totalMax
+    : hitCountAlreadyMerged
+      ? output.max
+      : output.max * effectiveHits;
+  const totalMinPercent = koAnalysis?.totalMinPercent;
+  const totalMaxPercent = koAnalysis?.totalMaxPercent;
+
+  const koLabel = koAnalysis
+    ? getKOLabel(koAnalysis.minActionsToKO, koAnalysis.maxActionsToKO, koAnalysis.ohkoChance, t)
     : null;
 
   const koColor = (() => {
-    if (!hasAnalysis || !koLabel) return "default" as const;
-    const safeHp = defHp ?? 1;
-    const minKO = totalMax > 0 ? Math.ceil(safeHp / totalMax) : Infinity;
-    return minKO === 1
+    if (!koAnalysis || !koLabel) return "default" as const;
+    return koAnalysis.minActionsToKO === 1
       ? ("error" as const)
-      : minKO === 2
+      : koAnalysis.minActionsToKO === 2
         ? ("warning" as const)
         : ("default" as const);
   })();
 
-  const barMin =
-    isMultiHit && totalMinPercent !== undefined
-      ? totalMinPercent
-      : hasAnalysis
-        ? analysis.minPercent
-        : 0;
-  const barMax =
-    isMultiHit && totalMaxPercent !== undefined
-      ? totalMaxPercent
-      : hasAnalysis
-        ? analysis.maxPercent
-        : 0;
-
-  const headlineDamage = isMultiHit
-    ? hitCountAlreadyMerged
-      ? t("damageCalc.totalDamageMerged", { min: totalMin, max: totalMax, hits: hitMin })
-      : t("damageCalc.totalDamageFixed", { min: totalMin, max: totalMax, hits: effectiveHits })
-    : t("damageCalc.damageRange", { min: output.min, max: output.max });
+  const barMin = koAnalysis
+    ? koAnalysis.effectiveMinPercent
+    : hasAnalysis
+      ? analysis.minPercent
+      : 0;
+  const barMax = koAnalysis
+    ? koAnalysis.effectiveMaxPercent
+    : hasAnalysis
+      ? analysis.maxPercent
+      : 0;
 
   const percentText =
     hasAnalysis && !isMultiHit
@@ -232,14 +235,25 @@ export function ResultPanel({
         >
           <Stack spacing={1}>
             {hasAnalysis && koLabel && (
-              <Box>
+              <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 0.75 }}>
                 <Chip
                   label={koLabel}
                   color={koColor}
                   size="medium"
                   sx={{ fontWeight: 800, fontSize: "0.9375rem", height: 30 }}
                 />
-              </Box>
+                {koAnalysis?.sitrusActive && (
+                  <Chip
+                    label={t("damageCalc.sitrusBerryIncluded", {
+                      heal: koAnalysis.sitrusHealAmount,
+                    })}
+                    size="small"
+                    color="success"
+                    variant="outlined"
+                    sx={{ fontWeight: 600, fontSize: "0.75rem", height: 24 }}
+                  />
+                )}
+              </Stack>
             )}
             <Stack
               direction="row"
@@ -247,15 +261,41 @@ export function ResultPanel({
             >
               <Typography
                 variant="h4"
-                sx={{ fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1.15 }}
+                sx={{
+                  display: "inline-flex",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: 0.75,
+                  rowGap: 0.25,
+                  fontWeight: 800,
+                  fontVariantNumeric: "tabular-nums",
+                  lineHeight: 1.15,
+                }}
               >
-                {headlineDamage}
+                {isMultiHit ? (
+                  <>
+                    <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                      {t("damageCalc.totalDamageRange", { min: totalMin, max: totalMax })}
+                    </Box>
+                    <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                      {t("damageCalc.hitsSuffix", { hits: displayHits })}
+                    </Box>
+                  </>
+                ) : (
+                  <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                    {t("damageCalc.damageRange", { min: output.min, max: output.max })}
+                  </Box>
+                )}
               </Typography>
               {percentText && (
                 <Typography
                   variant="h6"
                   color="text.secondary"
-                  sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}
+                  sx={{
+                    fontWeight: 700,
+                    fontVariantNumeric: "tabular-nums",
+                    whiteSpace: "nowrap",
+                  }}
                 >
                   {percentText}
                 </Typography>
@@ -350,6 +390,7 @@ export function ResultPanel({
                 effectiveHits={effectiveHits}
                 hitCountAlreadyMerged={hitCountAlreadyMerged}
                 koThreshold={hasAnalysis ? defHp : undefined}
+                rollIsOhko={koAnalysis?.rollIsOhko}
               />
             </Box>
           </Collapse>
@@ -465,57 +506,60 @@ export function ResultDock({
 
   const hasAnalysis = analysis !== undefined;
   const effectiveHits = hitCountAlreadyMerged ? hitMax : selectedHits;
+  const displayHits = hitCountAlreadyMerged ? hitMin : effectiveHits;
   const defHp =
-    hasAnalysis && analysis.minPercent > 0
+    result.defenderMaxHp ??
+    (hasAnalysis && analysis.minPercent > 0
       ? Math.round((output.min / analysis.minPercent) * 100)
-      : undefined;
-  const safeHp = defHp ?? 1;
+      : undefined);
 
-  const totalMin = hitCountAlreadyMerged ? output.min : output.min * effectiveHits;
-  const totalMax = hitCountAlreadyMerged ? output.max : output.max * effectiveHits;
-  const totalMinPercent = defHp ? parseFloat(((totalMin / defHp) * 100).toFixed(1)) : undefined;
-  const totalMaxPercent = defHp ? parseFloat(((totalMax / defHp) * 100).toFixed(1)) : undefined;
+  const koAnalysis =
+    hasAnalysis && defHp !== undefined
+      ? analyzeMultiHitKO({
+          output,
+          maxHp: defHp,
+          hits: effectiveHits,
+          hitCountAlreadyMerged,
+          sitrus: result.sitrusBerry,
+        })
+      : null;
 
-  const koLabel = hasAnalysis
-    ? (() => {
-        const minKO = totalMax > 0 ? Math.ceil(safeHp / totalMax) : Infinity;
-        const maxKO = totalMin > 0 ? Math.ceil(safeHp / totalMin) : Infinity;
-        const ohkoRolls = output.rolls.filter((r) => {
-          const total = hitCountAlreadyMerged ? r : r * effectiveHits;
-          return total >= safeHp;
-        }).length;
-        return getKOLabel(minKO, maxKO, ohkoRolls / output.rolls.length, t);
-      })()
+  const totalMin = koAnalysis
+    ? koAnalysis.totalMin
+    : hitCountAlreadyMerged
+      ? output.min
+      : output.min * effectiveHits;
+  const totalMax = koAnalysis
+    ? koAnalysis.totalMax
+    : hitCountAlreadyMerged
+      ? output.max
+      : output.max * effectiveHits;
+  const totalMinPercent = koAnalysis?.totalMinPercent;
+  const totalMaxPercent = koAnalysis?.totalMaxPercent;
+
+  const koLabel = koAnalysis
+    ? getKOLabel(koAnalysis.minActionsToKO, koAnalysis.maxActionsToKO, koAnalysis.ohkoChance, t)
     : null;
 
   const koColor = (() => {
-    if (!hasAnalysis || !koLabel) return "default" as const;
-    const minKO = totalMax > 0 ? Math.ceil(safeHp / totalMax) : Infinity;
-    return minKO === 1
+    if (!koAnalysis || !koLabel) return "default" as const;
+    return koAnalysis.minActionsToKO === 1
       ? ("error" as const)
-      : minKO === 2
+      : koAnalysis.minActionsToKO === 2
         ? ("warning" as const)
         : ("default" as const);
   })();
 
-  const barMin =
-    isMultiHit && totalMinPercent !== undefined
-      ? totalMinPercent
-      : hasAnalysis
-        ? analysis.minPercent
-        : 0;
-  const barMax =
-    isMultiHit && totalMaxPercent !== undefined
-      ? totalMaxPercent
-      : hasAnalysis
-        ? analysis.maxPercent
-        : 0;
-
-  const headlineDamage = isMultiHit
-    ? hitCountAlreadyMerged
-      ? t("damageCalc.totalDamageMerged", { min: totalMin, max: totalMax, hits: hitMin })
-      : t("damageCalc.totalDamageFixed", { min: totalMin, max: totalMax, hits: effectiveHits })
-    : t("damageCalc.damageRange", { min: output.min, max: output.max });
+  const barMin = koAnalysis
+    ? koAnalysis.effectiveMinPercent
+    : hasAnalysis
+      ? analysis.minPercent
+      : 0;
+  const barMax = koAnalysis
+    ? koAnalysis.effectiveMaxPercent
+    : hasAnalysis
+      ? analysis.maxPercent
+      : 0;
 
   const percentText =
     hasAnalysis && !isMultiHit
@@ -604,6 +648,7 @@ export function ResultDock({
                 effectiveHits={effectiveHits}
                 hitCountAlreadyMerged={hitCountAlreadyMerged}
                 koThreshold={hasAnalysis ? defHp : undefined}
+                rollIsOhko={koAnalysis?.rollIsOhko}
               />
             </Box>
           </Stack>
@@ -633,9 +678,31 @@ export function ResultDock({
             >
               <Typography
                 variant="h5"
-                sx={{ fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1.15 }}
+                sx={{
+                  display: "inline-flex",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: 0.75,
+                  rowGap: 0.25,
+                  fontWeight: 800,
+                  fontVariantNumeric: "tabular-nums",
+                  lineHeight: 1.15,
+                }}
               >
-                {headlineDamage}
+                {isMultiHit ? (
+                  <>
+                    <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                      {t("damageCalc.totalDamageRange", { min: totalMin, max: totalMax })}
+                    </Box>
+                    <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                      {t("damageCalc.hitsSuffix", { hits: displayHits })}
+                    </Box>
+                  </>
+                ) : (
+                  <Box component="span" sx={{ whiteSpace: "nowrap" }}>
+                    {t("damageCalc.damageRange", { min: output.min, max: output.max })}
+                  </Box>
+                )}
               </Typography>
               {percentText && (
                 <Typography
@@ -652,6 +719,17 @@ export function ResultDock({
                   color={koColor}
                   size="small"
                   sx={{ fontWeight: 800, fontSize: "0.875rem", height: 28, alignSelf: "center" }}
+                />
+              )}
+              {koAnalysis?.sitrusActive && (
+                <Chip
+                  label={t("damageCalc.sitrusBerryIncluded", {
+                    heal: koAnalysis.sitrusHealAmount,
+                  })}
+                  size="small"
+                  color="success"
+                  variant="outlined"
+                  sx={{ fontWeight: 600, fontSize: "0.75rem", height: 24, alignSelf: "center" }}
                 />
               )}
             </Stack>
@@ -689,11 +767,13 @@ function DamageRollsList({
   effectiveHits,
   hitCountAlreadyMerged,
   koThreshold,
+  rollIsOhko,
 }: {
   readonly rolls: readonly number[];
   readonly effectiveHits: number;
   readonly hitCountAlreadyMerged: boolean;
   readonly koThreshold?: number;
+  readonly rollIsOhko?: readonly boolean[];
 }) {
   return (
     <Typography
@@ -712,7 +792,10 @@ function DamageRollsList({
     >
       {rolls.map((roll, i) => {
         const totalRoll = hitCountAlreadyMerged ? roll : roll * effectiveHits;
-        const isKoRoll = koThreshold !== undefined && totalRoll >= koThreshold;
+        const isKoRoll =
+          rollIsOhko !== undefined
+            ? (rollIsOhko[i] ?? false)
+            : koThreshold !== undefined && totalRoll >= koThreshold;
         const isEdge = i === 0 || i === rolls.length - 1;
         return (
           <span key={i}>
@@ -811,7 +894,18 @@ function CalcSummaryRow({ summary }: { readonly summary: CalcSummary }) {
   // --- Secondary: everything else (item, field, conditions) as small tags ---
   const tags: string[] = [];
   if (summary.attackerItem && summary.attackerItem !== "none") {
-    tags.push(t(`items.${summary.attackerItem}.name`, summary.attackerItem));
+    tags.push(
+      summary.attackerItem === "type-boost"
+        ? t("damageCalc.typeBoostItem")
+        : t(`items.${summary.attackerItem}.name`),
+    );
+  }
+  if (summary.defenderItem && summary.defenderItem !== "none") {
+    tags.push(
+      summary.defenderItem === "type-boost"
+        ? t("damageCalc.typeBoostItem")
+        : t(`items.${summary.defenderItem}.name`),
+    );
   }
   if (summary.weather)
     tags.push(

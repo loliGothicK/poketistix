@@ -168,6 +168,7 @@ export default function DamageCalcPage() {
     isCrit,
     screens,
     attackerItem: attacker.item,
+    defenderItem: defender.item,
     attackerConditions: attacker.conditions,
     defenderConditions: defender.conditions,
   };
@@ -206,14 +207,17 @@ export default function DamageCalcPage() {
       <Box
         sx={{
           flexGrow: 1,
-          p: { xs: 2, md: 2.5 },
+          p: { xs: 2, md: 1.5, lg: 2.5 },
           maxWidth: 1536,
           width: "100%",
           mx: "auto",
         }}
       >
         {/* Title + Singles/Doubles toggle */}
-        <Stack direction="row" sx={{ ...flexRowCenter, mb: 2.5, gap: 2, flexWrap: "wrap" }}>
+        <Stack
+          direction="row"
+          sx={{ ...flexRowCenter, mb: { xs: 2.5, md: 1.5, lg: 2.5 }, gap: 2, flexWrap: "wrap" }}
+        >
           <Typography variant="h5" sx={{ fontWeight: 700, flexGrow: 1 }}>
             {t("damageCalc.title")}
           </Typography>
@@ -249,15 +253,20 @@ export default function DamageCalcPage() {
               width: "100%",
               display: "flex",
               flexDirection: "column",
-              gap: 2.5,
+              gap: { xs: 2.5, md: 1.5, lg: 2.5 },
             }}
           >
             {/* Attacker / Defender panels */}
             <Box
               sx={{
                 display: "grid",
-                gridTemplateColumns: { xs: "1fr", xl: "1fr 1fr" },
-                gap: 2,
+                gridTemplateColumns: {
+                  xs: "minmax(0, 1fr)",
+                  md: "repeat(2, minmax(0, 1fr))",
+                  lg: "minmax(0, 1fr)",
+                  xl: "repeat(2, minmax(0, 1fr))",
+                },
+                gap: { xs: 2, md: 1.5, lg: 2 },
               }}
             >
               <PokemonPanel
@@ -283,7 +292,7 @@ export default function DamageCalcPage() {
             </Box>
 
             {/* Field Conditions */}
-            <SurfaceCard sx={{ px: { xs: 2, md: 3 }, py: 2.5 }}>
+            <SurfaceCard sx={{ px: { xs: 2, md: 2, lg: 3 }, py: { xs: 2.5, md: 1.5, lg: 2.5 } }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
                 {t("damageCalc.field")}
               </Typography>
