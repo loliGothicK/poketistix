@@ -1,41 +1,68 @@
 import { describe, expect, it } from "vitest";
 import { optimizeSurvival, type SurvivalTuningContext } from "./survivalCalc";
+import type { PokemonPanelState, ResolveContext } from "@/lib/damage/resolve";
+
+function makePanel(overrides: Partial<PokemonPanelState> = {}): PokemonPanelState {
+  return {
+    identifier: null,
+    move: null,
+    ability: null,
+    item: null,
+    boosts: {},
+    evHp: 0,
+    evAtk: 0,
+    evDef: 0,
+    evSpa: 0,
+    evSpd: 0,
+    evSpe: 0,
+    hpPercent: 100,
+    conditions: {},
+    moveConditions: {},
+    itemConditions: {},
+    natures: {},
+    ...overrides,
+  };
+}
+
+function makeResolveContext(overrides: Partial<ResolveContext> = {}): ResolveContext {
+  return {
+    attacker: makePanel(),
+    defender: makePanel(),
+    weather: "none",
+    terrain: "none",
+    fairyAura: false,
+    wonderRoom: false,
+    gravity: false,
+    screens: { reflect: false, lightScreen: false, auroraVeil: false },
+    isDoubles: false,
+    isCrit: false,
+    ...overrides,
+  };
+}
 
 describe("optimizeSurvival", () => {
   it("calculates minimum EVs for guaranteed survival (16/16 rolls) vs physical attack", async () => {
     // Defender: Garchomp (HP: 108, Def: 95, SpD: 85)
     // Attacker: Incineroar (Flare Blitz)
     const ctx: SurvivalTuningContext = {
-      attacker: {
-        identifier: "incineroar",
-        move: "flare-blitz",
-        ability: "blaze",
-        item: null,
-        boosts: {},
-        evHp: 0,
-        evAtk: 32, // max Champions Atk
-        evDef: 0,
-        evSpa: 0,
-        evSpd: 0,
-        evSpe: 0,
-        hpPercent: 100,
-        conditions: {},
-        moveConditions: {},
-        itemConditions: {},
-        natures: { atk: 1.1 },
-      },
-      defenderBase: {
-        identifier: "garchomp",
-        nature: { plus: null, minus: null },
-        baseStats: { hp: 108, def: 95, spd: 85 },
-        ability: "rough-skin",
-      },
-      environment: {
+      resolveContext: makeResolveContext({
+        attacker: makePanel({
+          identifier: "incineroar",
+          move: "flare-blitz",
+          ability: "blaze",
+          evAtk: 32,
+          natures: { atk: 1.1 },
+        }),
+        defender: makePanel({
+          identifier: "garchomp",
+          ability: "rough-skin",
+        }),
         isDoubles: false,
-      },
+      }),
+      defenderBaseStats: { hp: 108, def: 95, spd: 85 },
       availablePool: 64,
       options: {
-        minSurvivingRolls: 16, // guaranteed survival
+        minSurvivingRolls: 16,
       },
     };
 
@@ -47,34 +74,23 @@ describe("optimizeSurvival", () => {
   });
 
   it("calculates minimum EVs for highest roll excluded (15/16 rolls) with fewer or equal EVs", async () => {
-    // Attacker: Tyranitar (Stone Edge) vs Zapdos or similar
+    // Attacker: Tyranitar (Stone Edge) vs Snorlax
     const ctxGuaranteed: SurvivalTuningContext = {
-      attacker: {
-        identifier: "tyranitar",
-        move: "stone-edge",
-        ability: "sand-stream",
-        item: "choice-band",
-        boosts: {},
-        evHp: 0,
-        evAtk: 32,
-        evDef: 0,
-        evSpa: 0,
-        evSpd: 0,
-        evSpe: 0,
-        hpPercent: 100,
-        conditions: {},
-        moveConditions: {},
-        itemConditions: {},
-        natures: { atk: 1.1 },
-      },
-      defenderBase: {
-        identifier: "snorlax",
-        nature: { plus: null, minus: null },
-        baseStats: { hp: 160, def: 65, spd: 110 },
-      },
-      environment: {
+      resolveContext: makeResolveContext({
+        attacker: makePanel({
+          identifier: "tyranitar",
+          move: "stone-edge",
+          ability: "sand-stream",
+          item: "choice-band",
+          evAtk: 32,
+          natures: { atk: 1.1 },
+        }),
+        defender: makePanel({
+          identifier: "snorlax",
+        }),
         isDoubles: false,
-      },
+      }),
+      defenderBaseStats: { hp: 160, def: 65, spd: 110 },
       availablePool: 64,
       options: {
         minSurvivingRolls: 16,
@@ -100,32 +116,20 @@ describe("optimizeSurvival", () => {
 
   it("respects existing HBD EVs as minimum constraints (minEvs)", async () => {
     const ctx: SurvivalTuningContext = {
-      attacker: {
-        identifier: "incineroar",
-        move: "flare-blitz",
-        ability: "blaze",
-        item: null,
-        boosts: {},
-        evHp: 0,
-        evAtk: 32,
-        evDef: 0,
-        evSpa: 0,
-        evSpd: 0,
-        evSpe: 0,
-        hpPercent: 100,
-        conditions: {},
-        moveConditions: {},
-        itemConditions: {},
-        natures: { atk: 1.1 },
-      },
-      defenderBase: {
-        identifier: "garchomp",
-        nature: { plus: null, minus: null },
-        baseStats: { hp: 108, def: 95, spd: 85 },
-      },
-      environment: {
+      resolveContext: makeResolveContext({
+        attacker: makePanel({
+          identifier: "incineroar",
+          move: "flare-blitz",
+          ability: "blaze",
+          evAtk: 32,
+          natures: { atk: 1.1 },
+        }),
+        defender: makePanel({
+          identifier: "garchomp",
+        }),
         isDoubles: false,
-      },
+      }),
+      defenderBaseStats: { hp: 108, def: 95, spd: 85 },
       availablePool: 64,
       options: {
         minSurvivingRolls: 16,

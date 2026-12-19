@@ -1,50 +1,16 @@
 "use client";
 
-import {
-  Box,
-  Button,
-  ButtonGroup,
-  Stack,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-  useMediaQuery,
-} from "@mui/material";
+import { Box, Button, ButtonGroup, Stack, Typography, useMediaQuery } from "@mui/material";
 import { useTheme, useColorScheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import { useEffect } from "react";
 import { preloadDamageEngine } from "@/lib/damage";
-import type { Weather, Terrain } from "@/lib/damage";
-import { SurfaceCard } from "@/components/common/SurfaceCard";
 import { flexRowCenter } from "@/theme/sx";
 import { PokemonPanel } from "./PokemonPanel";
+import { FieldConditionsPanel } from "./FieldConditionsPanel";
 import { ResultDock, ResultPanel } from "./ResultPanel";
 import { useDamageCalcPage } from "./useDamageCalcPage";
 import { MobileDamageCalcLayout } from "./MobileDamageCalcLayout";
-
-// ----------------------------------------------------------------
-// Weather & terrain: active-button colours
-// ----------------------------------------------------------------
-const WEATHER_COLORS: Record<Weather, string | null> = {
-  none: null,
-  sun: "#f57c00", // orange
-  rain: "#1565c0", // blue
-  snow: "#4fc3f7", // light-blue
-  sandstorm: "#8d6e63", // brown
-};
-
-const TERRAIN_COLORS: Record<Terrain, string | null> = {
-  none: null,
-  electric: "#f9a825", // yellow
-  grassy: "#388e3c", // green
-  misty: "#e91e63", // pink
-  psychic: "#7b1fa2", // purple
-};
-
-const FIELD_EFFECT_COLORS: Record<string, string> = {
-  fairyAura: "#e91e63", // pink
-  wonderRoom: "#7b1fa2", // purple
-};
 
 export default function DamageCalcPage() {
   const { t } = useTranslation();
@@ -81,57 +47,6 @@ export default function DamageCalcPage() {
     critDisabled,
     result,
   } = useDamageCalcPage();
-
-  const weatherOptions: { value: Weather; label: string }[] = [
-    { value: "sun", label: t("damageCalc.weatherSun") },
-    { value: "rain", label: t("damageCalc.weatherRain") },
-    { value: "snow", label: t("damageCalc.weatherSnow") },
-    { value: "sandstorm", label: t("damageCalc.weatherSandstorm") },
-  ];
-
-  const terrainOptions: { value: Terrain; label: string }[] = [
-    { value: "electric", label: t("damageCalc.terrainElectric") },
-    { value: "grassy", label: t("damageCalc.terrainGrassy") },
-    { value: "misty", label: t("damageCalc.terrainMisty") },
-    { value: "psychic", label: t("damageCalc.terrainPsychic") },
-  ];
-
-  const fieldEffectOptions = [
-    {
-      key: "fairyAura",
-      label: t("damageCalc.fairyAura"),
-      active: fairyAura,
-      onToggle: () => setFairyAura(!fairyAura),
-    },
-    {
-      key: "wonderRoom",
-      label: t("damageCalc.wonderRoom"),
-      active: wonderRoom,
-      onToggle: () => setWonderRoom(!wonderRoom),
-    },
-    {
-      key: "gravity",
-      label: t("damageCalc.condGravity"),
-      active: gravity,
-      onToggle: () => setGravity(!gravity),
-    },
-  ];
-
-  // Helper: per-button sx that applies a colour when active
-  const activeColorSx = (color: string | null, active: boolean) =>
-    color && active
-      ? {
-          px: 1.5,
-          py: 0.5,
-          fontSize: 12,
-          lineHeight: 1.4,
-          color: "#fff",
-          bgcolor: color,
-          borderColor: `${color} !important`,
-          "&:hover": { bgcolor: color, opacity: 0.85 },
-          "&.Mui-selected": { bgcolor: color, color: "#fff", borderColor: `${color} !important` },
-        }
-      : { px: 1.5, py: 0.5, fontSize: 12, lineHeight: 1.4 };
 
   // Panel tint colours
   const attackerBorder = isDark ? "rgba(96,165,250,0.45)" : "rgba(21,101,192,0.35)";
@@ -292,102 +207,18 @@ export default function DamageCalcPage() {
             </Box>
 
             {/* Field Conditions */}
-            <SurfaceCard sx={{ px: { xs: 2, md: 2, lg: 3 }, py: { xs: 2.5, md: 1.5, lg: 2.5 } }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
-                {t("damageCalc.field")}
-              </Typography>
-
-              <Stack
-                direction={{ xs: "column", md: "row" }}
-                spacing={2}
-                sx={{ alignItems: "flex-start", flexWrap: "wrap" }}
-              >
-                {/* Weather */}
-                <Box>
-                  <Typography
-                    variant="caption"
-                    sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
-                  >
-                    {t("damageCalc.weather")}
-                  </Typography>
-                  <ToggleButtonGroup
-                    value={weather === "none" ? null : weather}
-                    exclusive
-                    onChange={(_, v) => {
-                      setWeather(v === null ? "none" : (v as Weather));
-                    }}
-                    size="small"
-                    sx={{ flexWrap: "wrap", gap: 0.5 }}
-                  >
-                    {weatherOptions.map((opt) => (
-                      <ToggleButton
-                        key={opt.value}
-                        value={opt.value}
-                        sx={activeColorSx(WEATHER_COLORS[opt.value], weather === opt.value)}
-                      >
-                        {opt.label}
-                      </ToggleButton>
-                    ))}
-                  </ToggleButtonGroup>
-                </Box>
-
-                {/* Terrain */}
-                <Box>
-                  <Typography
-                    variant="caption"
-                    sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
-                  >
-                    {t("damageCalc.terrain")}
-                  </Typography>
-                  <ToggleButtonGroup
-                    value={terrain === "none" ? null : terrain}
-                    exclusive
-                    onChange={(_, v) => {
-                      setTerrain(v === null ? "none" : (v as Terrain));
-                    }}
-                    size="small"
-                    sx={{ flexWrap: "wrap", gap: 0.5 }}
-                  >
-                    {terrainOptions.map((opt) => (
-                      <ToggleButton
-                        key={opt.value}
-                        value={opt.value}
-                        sx={activeColorSx(TERRAIN_COLORS[opt.value], terrain === opt.value)}
-                      >
-                        {opt.label}
-                      </ToggleButton>
-                    ))}
-                  </ToggleButtonGroup>
-                </Box>
-
-                {/* Field Effects — same height as weather/terrain via ToggleButton rows */}
-                <Box>
-                  <Typography
-                    variant="caption"
-                    sx={{ fontWeight: 600, mb: 0.75, display: "block", color: "text.secondary" }}
-                  >
-                    {t("damageCalc.fieldEffects")}
-                  </Typography>
-                  <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap" }}>
-                    {fieldEffectOptions.map((opt) => {
-                      const color = FIELD_EFFECT_COLORS[opt.key];
-                      return (
-                        <ToggleButton
-                          key={opt.key}
-                          value={opt.key}
-                          selected={opt.active}
-                          onChange={opt.onToggle}
-                          size="small"
-                          sx={activeColorSx(color, opt.active)}
-                        >
-                          {opt.label}
-                        </ToggleButton>
-                      );
-                    })}
-                  </Stack>
-                </Box>
-              </Stack>
-            </SurfaceCard>
+            <FieldConditionsPanel
+              weather={weather}
+              onWeatherChange={setWeather}
+              terrain={terrain}
+              onTerrainChange={setTerrain}
+              fairyAura={fairyAura}
+              onFairyAuraChange={setFairyAura}
+              wonderRoom={wonderRoom}
+              onWonderRoomChange={setWonderRoom}
+              gravity={gravity}
+              onGravityChange={setGravity}
+            />
           </Box>
 
           {/* ── Right Column (Desktop lg+): Sticky large ResultPanel ── */}

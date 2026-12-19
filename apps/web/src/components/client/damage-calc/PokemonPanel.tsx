@@ -55,7 +55,7 @@ const pokemonFilterOptions = createFilterOptions<PokemonOption>({
   stringify: (option) => `${option.label} ${option.identifier}`,
 });
 
-type ScreenState = {
+export type ScreenState = {
   readonly reflect: boolean;
   readonly lightScreen: boolean;
   readonly auroraVeil: boolean;
@@ -75,6 +75,10 @@ type PokemonPanelProps = {
   /** Defender only: wall checkboxes */
   readonly screens?: ScreenState;
   readonly onScreensChange?: (updater: ScreenState | ((prev: ScreenState) => ScreenState)) => void;
+  /** When true, prevents changing the Pokémon species and hides the Load from Box button. */
+  readonly lockedPokemon?: boolean;
+  /** When provided (attacker only), restricts move options to these move IDs. */
+  readonly allowedMoveIds?: readonly number[];
   /** Optional sx overrides — used to tint the panel border/bg for attacker vs defender. */
   readonly sx?: SxProps<Theme>;
 };
@@ -136,6 +140,8 @@ export function PokemonPanel({
   isDoubles,
   screens,
   onScreensChange,
+  lockedPokemon = false,
+  allowedMoveIds,
   sx,
 }: PokemonPanelProps) {
   const { t, i18n } = useTranslation();
@@ -178,13 +184,15 @@ export function PokemonPanel({
   // Attacker: only damaging moves (allow variable-power moves whose static power is 0/null).
   const filteredMoveOptions = useMemo(() => {
     if (!isAttacker) return moveOptions;
+    const allowedSet = allowedMoveIds !== undefined ? new Set(allowedMoveIds) : null;
     return moveOptions.filter((m) => {
       const move = moveByIdentifier.get(m.slug);
       if (!move || move.category === "status") return false;
+      if (allowedSet !== null && !allowedSet.has(move.id)) return false;
       if (VARIABLE_POWER_MOVES.has(move.identifier)) return true;
       return move.power !== null && move.power > 0;
     });
-  }, [moveOptions, isAttacker]);
+  }, [moveOptions, isAttacker, allowedMoveIds]);
 
   // Which stats to reveal on this panel.
   const statsToShow: StatKey[] = useMemo(() => {
@@ -264,26 +272,29 @@ export function PokemonPanel({
               {label}
             </Typography>
           </Stack>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<AllInboxRoundedIcon fontSize="small" />}
-            onClick={() => setIsBoxDialogOpen(true)}
-            sx={{
-              borderRadius: 2,
-              textTransform: "none",
-              fontWeight: 600,
-              fontSize: "0.8125rem",
-              py: 0.5,
-              px: 1.25,
-            }}
-          >
-            {t("damageCalc.loadFromBox")}
-          </Button>
+          {!lockedPokemon && (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<AllInboxRoundedIcon fontSize="small" />}
+              onClick={() => setIsBoxDialogOpen(true)}
+              sx={{
+                borderRadius: 2,
+                textTransform: "none",
+                fontWeight: 600,
+                fontSize: "0.8125rem",
+                py: 0.5,
+                px: 1.25,
+              }}
+            >
+              {t("damageCalc.loadFromBox")}
+            </Button>
+          )}
         </Stack>
 
         {/* Basics */}
         <Autocomplete
+          disabled={lockedPokemon}
           options={pokemonOptions}
           value={selectedPokemon}
           onChange={(_, next) =>

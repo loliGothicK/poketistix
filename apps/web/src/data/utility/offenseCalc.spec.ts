@@ -1,6 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { calcHp } from "@/data/utility/training";
 import { calcKoProbability, optimizeOffense, type OffenseTuningContext } from "@/data/utility/offenseCalc";
+import type { PokemonPanelState, ResolveContext } from "@/lib/damage/resolve";
+
+function makePanel(overrides: Partial<PokemonPanelState> = {}): PokemonPanelState {
+  return {
+    identifier: null,
+    move: null,
+    ability: null,
+    item: null,
+    boosts: {},
+    evHp: 0,
+    evAtk: 0,
+    evDef: 0,
+    evSpa: 0,
+    evSpd: 0,
+    evSpe: 0,
+    hpPercent: 100,
+    conditions: {},
+    moveConditions: {},
+    itemConditions: {},
+    natures: {},
+    ...overrides,
+  };
+}
+
+function makeResolveContext(overrides: Partial<ResolveContext> = {}): ResolveContext {
+  return {
+    attacker: makePanel(),
+    defender: makePanel(),
+    weather: "none",
+    terrain: "none",
+    fairyAura: false,
+    wonderRoom: false,
+    gravity: false,
+    screens: { reflect: false, lightScreen: false, auroraVeil: false },
+    isDoubles: false,
+    isCrit: false,
+    ...overrides,
+  };
+}
 
 describe("calcKoProbability", () => {
   it("computes exact 1HKO probability over 16 rolls", () => {
@@ -18,9 +57,6 @@ describe("calcKoProbability", () => {
   });
 
   it("accounts for Sitrus Berry healing on 2HKO", () => {
-    // Max HP 100, each roll deals 55.
-    // Hit 1 leaves 45 HP <= 50 (threshold), Sitrus Berry heals 25 -> 70 HP.
-    // Hit 2 deals 55 < 70 -> 0% 2HKO!
     const rolls = Array.from({ length: 16 }, () => 55);
     const withoutSitrus = calcKoProbability(rolls, 100, 2);
     expect(withoutSitrus.koRate).toBe(1);
@@ -39,37 +75,24 @@ describe("optimizeOffense", () => {
     // Attacker: Garchomp (Atk 130, Earthquake) vs Incineroar (HP 95, Def 90, H32 B0)
     const defenderMaxHp = calcHp(95, 32);
     const ctx: OffenseTuningContext = {
-      attackerBase: {
-        identifier: "garchomp",
-        move: "earthquake",
-        nature: { plus: "atk", minus: "spa" },
-        baseStats: { atk: 130, def: 95, spa: 80 },
-        ability: "rough-skin",
-        item: "life-orb",
-      },
-      defender: {
-        identifier: "incineroar",
-        move: null,
-        ability: "blaze",
-        item: null,
-        boosts: {},
-        evHp: 32,
-        evAtk: 0,
-        evDef: 0,
-        evSpa: 0,
-        evSpd: 0,
-        evSpe: 0,
-        hpPercent: 100,
-        conditions: {},
-        moveConditions: {},
-        itemConditions: {},
-        natures: {},
-      },
-      defenderMaxHp,
-      environment: {
+      resolveContext: makeResolveContext({
+        attacker: makePanel({
+          identifier: "garchomp",
+          move: "earthquake",
+          ability: "rough-skin",
+          item: "life-orb",
+          natures: { atk: 1.1, spa: 0.9 },
+        }),
+        defender: makePanel({
+          identifier: "incineroar",
+          ability: "blaze",
+          evHp: 32,
+        }),
         weather: "sun",
         isDoubles: false,
-      },
+      }),
+      attackerBaseStats: { atk: 130, def: 95, spa: 80 },
+      defenderMaxHp,
       availablePool: 32,
       options: {
         targetHits: 1,
@@ -89,37 +112,23 @@ describe("optimizeOffense", () => {
     // Attacker: Charizard (SpA 109, Heat Wave) vs Snorlax (HP 160, SpD 110)
     const defenderMaxHp = calcHp(160, 0);
     const baseCtx: OffenseTuningContext = {
-      attackerBase: {
-        identifier: "charizard",
-        move: "heat-wave",
-        nature: { plus: "spa", minus: "atk" },
-        baseStats: { atk: 84, def: 78, spa: 109 },
-        ability: "blaze",
-        item: "choice-specs",
-      },
-      defender: {
-        identifier: "snorlax",
-        move: null,
-        ability: "immunity",
-        item: null,
-        boosts: {},
-        evHp: 0,
-        evAtk: 0,
-        evDef: 0,
-        evSpa: 0,
-        evSpd: 0,
-        evSpe: 0,
-        hpPercent: 100,
-        conditions: {},
-        moveConditions: {},
-        itemConditions: {},
-        natures: {},
-      },
-      defenderMaxHp,
-      environment: {
+      resolveContext: makeResolveContext({
+        attacker: makePanel({
+          identifier: "charizard",
+          move: "heat-wave",
+          ability: "blaze",
+          item: "choice-specs",
+          natures: { spa: 1.1, atk: 0.9 },
+        }),
+        defender: makePanel({
+          identifier: "snorlax",
+          ability: "immunity",
+        }),
         weather: "sun",
         isDoubles: false,
-      },
+      }),
+      attackerBaseStats: { atk: 84, def: 78, spa: 109 },
+      defenderMaxHp,
       availablePool: 32,
       options: {
         targetHits: 2,
@@ -130,21 +139,93 @@ describe("optimizeOffense", () => {
     const withoutAv = await optimizeOffense(baseCtx);
     const withAv = await optimizeOffense({
       ...baseCtx,
-      defender: {
-        ...baseCtx.defender,
-        item: "assault-vest",
+      resolveContext: {
+        ...baseCtx.resolveContext,
+        defender: {
+          ...baseCtx.resolveContext.defender,
+          item: "assault-vest",
+        },
       },
     });
 
     expect(withoutAv.targetStat).toBe("spa");
     expect(withoutAv.achieved).toBe(true);
 
-    // Assault Vest increases opponent's SpD by 1.5x, so it requires more EVs or fails to 2HKO
     if (withAv.achieved) {
       expect(withAv.best!.ev).toBeGreaterThan(withoutAv.best!.ev);
     } else {
       expect(withAv.fallback).not.toBeNull();
       expect(withAv.fallback!.maxDamage).toBeLessThan(withoutAv.best!.maxDamage);
     }
+  });
+
+  it("applies attacker boosts, helpingHand, and terrain in damage optimization", async () => {
+    // Attacker: Garchomp (Atk 130, Earthquake) vs Incineroar (HP 95, Def 90, H32 B32+)
+    const defenderMaxHp = calcHp(95, 32);
+    const baseCtx: OffenseTuningContext = {
+      resolveContext: makeResolveContext({
+        attacker: makePanel({
+          identifier: "garchomp",
+          move: "earthquake",
+          ability: "rough-skin",
+          natures: { atk: 1.1, spa: 0.9 },
+        }),
+        defender: makePanel({
+          identifier: "incineroar",
+          ability: "blaze",
+          evHp: 32,
+          evDef: 32,
+          natures: { def: 1.1 },
+        }),
+        isDoubles: true,
+      }),
+      attackerBaseStats: { atk: 130, def: 95, spa: 80 },
+      defenderMaxHp,
+      availablePool: 32,
+      options: {
+        targetHits: 1,
+        minKoRate: 1.0,
+      },
+    };
+
+    const unboosted = await optimizeOffense(baseCtx);
+    const boosted = await optimizeOffense({
+      ...baseCtx,
+      resolveContext: {
+        ...baseCtx.resolveContext,
+        attacker: {
+          ...baseCtx.resolveContext.attacker,
+          boosts: { atk: 2 },
+        },
+      },
+    });
+    const withHelpingHand = await optimizeOffense({
+      ...baseCtx,
+      resolveContext: {
+        ...baseCtx.resolveContext,
+        attacker: {
+          ...baseCtx.resolveContext.attacker,
+          conditions: { helpingHand: true },
+        },
+      },
+    });
+    const withGrassyTerrain = await optimizeOffense({
+      ...baseCtx,
+      resolveContext: {
+        ...baseCtx.resolveContext,
+        terrain: "grassy",
+      },
+    });
+
+    const unboostedDmg = (unboosted.best ?? unboosted.fallback)!.maxDamage;
+    const boostedDmg = (boosted.best ?? boosted.fallback)!.maxDamage;
+    const helpingHandDmg = (withHelpingHand.best ?? withHelpingHand.fallback)!.maxDamage;
+    const grassyDmg = (withGrassyTerrain.best ?? withGrassyTerrain.fallback)!.maxDamage;
+
+    expect(boosted.achieved).toBe(true);
+    expect(boostedDmg).toBeGreaterThan(unboostedDmg);
+    expect(helpingHandDmg).toBeGreaterThan(unboostedDmg);
+    // Grassy Terrain halves Earthquake damage
+    expect(grassyDmg).toBeLessThan(unboostedDmg);
   });
 });

@@ -1,9 +1,11 @@
+"use client";
+
 import {
+  Alert,
   alpha,
-  Autocomplete,
-  Avatar,
   Box,
   Button,
+  ButtonGroup,
   Chip,
   Dialog,
   DialogActions,
@@ -11,26 +13,21 @@ import {
   DialogTitle,
   Divider,
   FormControl,
-  FormControlLabel,
   InputLabel,
   LinearProgress,
   MenuItem,
   Select,
   Stack,
-  Switch,
-  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useTheme } from "@mui/material/styles";
-import { championsPokemonList, type ChampionsPokemon } from "@/data/champions-pokemon";
-import { itemById } from "@/data/items";
+import { useTheme, useColorScheme } from "@mui/material/styles";
+import { championsPokemonByIdentifier, type ChampionsPokemon } from "@/data/champions-pokemon";
 import { abilityById } from "@/data/abilities";
-import { moveById, moveByIdentifier } from "@/data/moves";
-import { typeIcon } from "@/lib/image";
+import { moveById } from "@/data/moves";
 import { type EV } from "@/types/pokemon";
 import { type TrainedPokemon } from "@/store/team/team";
 import {
@@ -42,13 +39,73 @@ import {
   type OffenseTuningContext,
 } from "@/data/utility/offenseCalc";
 import { calcHp } from "@/data/utility/training";
-import type { Weather, Terrain } from "@/lib/damage";
+import { VARIABLE_POWER_MOVES, type Terrain, type Weather } from "@/lib/damage";
+import type { PokemonPanelState, ResolveContext } from "@/lib/damage/resolve";
+import { PokemonPanel, type ScreenState } from "@/components/client/damage-calc/PokemonPanel";
+import { FieldConditionsPanel } from "@/components/client/damage-calc/FieldConditionsPanel";
+import { loadPokemonFromBox } from "@/components/client/damage-calc/loadPokemonFromBox";
 
 const STAT_SHORT_LABEL: Record<OffenseStatKey, string> = {
   atk: "A",
   spa: "C",
   def: "B",
 };
+
+function createDefaultDefender(): PokemonPanelState {
+  const defaultMon = championsPokemonByIdentifier.get("incineroar");
+  const defaultAbility =
+    defaultMon && typeof defaultMon.abilities[0] === "string" ? defaultMon.abilities[0] : null;
+  return {
+    identifier: defaultMon?.identifier ?? null,
+    move: null,
+    ability: defaultAbility,
+    item: null,
+    boosts: {},
+    evHp: 32,
+    evAtk: 0,
+    evDef: 0,
+    evSpa: 0,
+    evSpd: 0,
+    evSpe: 0,
+    hpPercent: 100,
+    conditions: {},
+    moveConditions: {},
+    itemConditions: {},
+    natures: {},
+  };
+}
+
+function buildInitialAttacker(
+  ongoing: TrainedPokemon,
+  activePokemon: ChampionsPokemon,
+  displayedAbilityId: number | null,
+  learnedAttackMoveIds: readonly number[],
+): PokemonPanelState {
+  const loaded = loadPokemonFromBox(ongoing, "attacker");
+  const abilitySlug =
+    displayedAbilityId !== null
+      ? (abilityById.get(displayedAbilityId)?.identifier ?? loaded.ability)
+      : loaded.ability;
+
+  const allowedMoveSlugs = new Set(
+    learnedAttackMoveIds
+      .map((id) => moveById.get(id)?.identifier)
+      .filter((slug): slug is string => Boolean(slug)),
+  );
+  const validMove =
+    loaded.move && allowedMoveSlugs.has(loaded.move)
+      ? loaded.move
+      : learnedAttackMoveIds.length > 0
+        ? (moveById.get(learnedAttackMoveIds[0])?.identifier ?? null)
+        : null;
+
+  return {
+    ...loaded,
+    identifier: activePokemon.identifier,
+    ability: abilitySlug,
+    move: validMove,
+  };
+}
 
 interface OffenseTuningModalProps {
   readonly open: boolean;
@@ -71,144 +128,103 @@ export function OffenseTuningModal({
 }: OffenseTuningModalProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { mode } = useColorScheme();
+  const isDark = mode === "dark";
 
-  // 自分のポケモンの攻撃技一覧（採用中の技を先頭に配置）
-  const availableMoves = useMemo(() => {
-    const equippedIds = new Set(ongoing.moves.filter((id): id is number => id !== null));
-    const equippedMoves = ongoing.moves
-      .filter((id): id is number => id !== null)
-      .map((id) => moveById.get(id))
-      .filter((m): m is NonNullable<typeof m> => !!m && m.category !== "status");
-
-    const otherMoves = activePokemon.moves
-      .filter((id) => !equippedIds.has(id))
-      .map((id) => moveById.get(id))
-      .filter((m): m is NonNullable<typeof m> => !!m && m.category !== "status")
-      .toSorted((a, b) => (b.power ?? 0) - (a.power ?? 0));
-
-    return [...equippedMoves, ...otherMoves];
-  }, [activePokemon, ongoing.moves]);
-
-  const [selectedMoveIdentifier, setSelectedMoveIdentifier] = useState<string | null>(null);
-
-  const effectiveMoveIdentifier = useMemo(() => {
-    if (
-      selectedMoveIdentifier &&
-      availableMoves.some((m) => m.identifier === selectedMoveIdentifier)
-    ) {
-      return selectedMoveIdentifier;
+  // 覚えている攻撃技の ID 一覧（重複排除）
+  const learnedAttackMoveIds = useMemo(() => {
+    const seen = new Set<number>();
+    const ids: number[] = [];
+    for (const id of ongoing.moves) {
+      if (id === null || seen.has(id)) continue;
+      seen.add(id);
+      const move = moveById.get(id);
+      if (!move || move.category === "status") continue;
+      if (VARIABLE_POWER_MOVES.has(move.identifier) || (move.power !== null && move.power > 0)) {
+        ids.push(id);
+      }
     }
-    return availableMoves[0]?.identifier ?? "";
-  }, [availableMoves, selectedMoveIdentifier]);
+    return ids;
+  }, [ongoing.moves]);
 
-  // 仮想敵ポケモン
-  const [opponentIdentifier, setOpponentIdentifier] = useState<string>("incineroar");
-  const opponentPokemon = useMemo(() => {
-    return (
-      championsPokemonList.find((p) => p.identifier === opponentIdentifier) ??
-      championsPokemonList[0]
-    );
-  }, [opponentIdentifier]);
+  // 攻撃側（自分）と防御側（仮想敵）のパネル状態（/damage-calc と完全共通）
+  const [attacker, setAttacker] = useState<PokemonPanelState>(() =>
+    buildInitialAttacker(ongoing, activePokemon, displayedAbilityId, learnedAttackMoveIds),
+  );
+  const [defender, setDefender] = useState<PokemonPanelState>(createDefaultDefender);
 
-  // 仮想敵の耐久設定
-  const [opponentHpEv, setOpponentHpEv] = useState<number>(32);
-  const [opponentDefEv, setOpponentDefEv] = useState<number>(0);
-  const [opponentDefNatureBoost, setOpponentDefNatureBoost] = useState<boolean>(false);
-  const [opponentItem, setOpponentItem] = useState<string | null>(null);
+  // モーダルを開いたときに最新の編集中ポケモンを同期
+  useEffect(() => {
+    if (!open) return;
+    queueMicrotask(() => {
+      setAttacker(
+        buildInitialAttacker(ongoing, activePokemon, displayedAbilityId, learnedAttackMoveIds),
+      );
+    });
+  }, [open, ongoing, activePokemon, displayedAbilityId, learnedAttackMoveIds]);
 
   // 倒しライン（目標確定数 & 撃破確率）
   const [targetHits, setTargetHits] = useState<1 | 2>(1);
   const [minKoRate, setMinKoRate] = useState<number>(1.0);
 
-  // 環境設定
-  const [weather] = useState<Weather>("none");
-  const [terrain] = useState<Terrain>("none");
+  // 環境設定（/damage-calc と完全共通）
+  const [weather, setWeather] = useState<Weather>("none");
+  const [terrain, setTerrain] = useState<Terrain>("none");
+  const [fairyAura, setFairyAura] = useState<boolean>(false);
+  const [wonderRoom, setWonderRoom] = useState<boolean>(false);
+  const [gravity, setGravity] = useState<boolean>(false);
   const [isDoubles, setIsDoubles] = useState<boolean>(true);
-  const [reflect, setReflect] = useState<boolean>(false);
-  const [lightScreen, setLightScreen] = useState<boolean>(false);
-  const [auroraVeil, setAuroraVeil] = useState<boolean>(false);
+  const [isCrit, setIsCrit] = useState<boolean>(false);
+  const [screens, setScreens] = useState<ScreenState>({
+    reflect: false,
+    lightScreen: false,
+    auroraVeil: false,
+  });
 
   // 最適化計算結果
   const [calcResult, setCalcResult] = useState<OffenseOptimizationResult | null>(null);
   const [currentStatus, setCurrentStatus] = useState<OffenseCandidate | null>(null);
   const [isCalculating, setIsCalculating] = useState<boolean>(false);
 
+  const canCalculate = Boolean(attacker.identifier && attacker.move && defender.identifier);
+
   useEffect(() => {
-    if (!open || !opponentPokemon || !effectiveMoveIdentifier) {
+    if (!open || !canCalculate || !defender.identifier) {
       return;
     }
 
-    const moveObj = moveByIdentifier.get(effectiveMoveIdentifier);
-    if (!moveObj) return;
+    const defenderPokemon = championsPokemonByIdentifier.get(defender.identifier);
+    if (!defenderPokemon) return;
 
-    const isPhysical = moveObj.category === "physical";
-    const defNatureObj: Record<string, number> = {};
-    if (opponentDefNatureBoost) {
-      defNatureObj[isPhysical ? "def" : "spd"] = 1.1;
-    }
+    const defenderMaxHp = calcHp(defenderPokemon.status[0], defender.evHp);
 
-    const attackerItemIdentifier =
-      ongoing.item !== null ? (itemById.get(ongoing.item)?.identifier ?? null) : null;
-    const attackerAbilityIdentifier =
-      displayedAbilityId !== null
-        ? (abilityById.get(displayedAbilityId)?.identifier ?? null)
-        : null;
+    const resolveContext: ResolveContext = {
+      attacker,
+      defender,
+      weather,
+      terrain,
+      fairyAura,
+      wonderRoom,
+      gravity,
+      screens,
+      isDoubles,
+      isCrit,
+    };
 
-    const defenderMaxHp = calcHp(opponentPokemon.status[0], opponentHpEv);
+    const currentEvMap: Record<OffenseStatKey, number> = {
+      atk: ongoing.evs?.atk ?? 0,
+      spa: ongoing.evs?.spa ?? 0,
+      def: ongoing.evs?.def ?? 0,
+    };
 
-    const estimatedStat: OffenseStatKey =
-      effectiveMoveIdentifier === "body-press" ? "def" : isPhysical ? "atk" : "spa";
-    const currentStatEv = ongoing.evs?.[estimatedStat] ?? 0;
-    const availablePool = currentStatEv + remainingEvs;
-
-    const ctx: OffenseTuningContext = {
-      attackerBase: {
-        identifier: activePokemon.identifier,
-        move: effectiveMoveIdentifier,
-        nature: ongoing.nature ?? {},
-        baseStats: {
-          atk: activePokemon.status[1],
-          def: activePokemon.status[2],
-          spa: activePokemon.status[3],
-        },
-        item: attackerItemIdentifier,
-        ability: attackerAbilityIdentifier,
-      },
-      defender: {
-        identifier: opponentPokemon.identifier,
-        move: null,
-        ability: opponentPokemon.abilities[0]
-          ? typeof opponentPokemon.abilities[0] === "string"
-            ? opponentPokemon.abilities[0]
-            : null
-          : null,
-        item: opponentItem,
-        boosts: {},
-        evHp: opponentHpEv,
-        evAtk: 0,
-        evDef: isPhysical ? opponentDefEv : 0,
-        evSpa: 0,
-        evSpd: !isPhysical ? opponentDefEv : 0,
-        evSpe: 0,
-        hpPercent: 100,
-        conditions: {},
-        moveConditions: {},
-        itemConditions: {},
-        natures: defNatureObj,
+    const baseCtx: Omit<OffenseTuningContext, "availablePool" | "options"> = {
+      resolveContext,
+      attackerBaseStats: {
+        atk: activePokemon.status[1],
+        def: activePokemon.status[2],
+        spa: activePokemon.status[3],
       },
       defenderMaxHp,
-      environment: {
-        weather,
-        terrain,
-        isDoubles,
-        screens: { reflect, lightScreen, auroraVeil },
-        isCrit: false,
-      },
-      availablePool,
-      options: {
-        targetHits,
-        minKoRate,
-      },
     };
 
     let cancelled = false;
@@ -218,13 +234,32 @@ export function OffenseTuningModal({
 
     void (async () => {
       try {
-        const res = await optimizeOffense(ctx);
+        // 技に応じた対象ステータスに合わせて利用可能プールを計算
+        const probeCtx: OffenseTuningContext = {
+          ...baseCtx,
+          availablePool:
+            Math.max(currentEvMap.atk, currentEvMap.spa, currentEvMap.def) + remainingEvs,
+          options: { targetHits, minKoRate },
+        };
+        const firstPass = await optimizeOffense(probeCtx);
         if (cancelled) return;
+
+        const actualCurrentEv = currentEvMap[firstPass.targetStat];
+        const exactPool = actualCurrentEv + remainingEvs;
+        const res =
+          exactPool === probeCtx.availablePool
+            ? firstPass
+            : await optimizeOffense({
+                ...baseCtx,
+                availablePool: exactPool,
+                options: { targetHits, minKoRate },
+              });
+        if (cancelled) return;
+
         setCalcResult(res);
 
-        const actualCurrentEv = ongoing.evs?.[res.targetStat] ?? 0;
         const curCandidate = await evaluateOffenseAtEv(
-          ctx,
+          baseCtx,
           res.targetStat,
           actualCurrentEv,
           targetHits,
@@ -244,151 +279,92 @@ export function OffenseTuningModal({
     };
   }, [
     open,
-    opponentPokemon,
-    effectiveMoveIdentifier,
-    opponentHpEv,
-    opponentDefEv,
-    opponentDefNatureBoost,
-    opponentItem,
-    targetHits,
-    minKoRate,
+    canCalculate,
+    attacker,
+    defender,
     weather,
     terrain,
+    fairyAura,
+    wonderRoom,
+    gravity,
+    screens,
     isDoubles,
-    reflect,
-    lightScreen,
-    auroraVeil,
-    ongoing,
+    isCrit,
+    targetHits,
+    minKoRate,
+    ongoing.evs,
     activePokemon,
-    displayedAbilityId,
     remainingEvs,
   ]);
 
-  const candidateToShow = calcResult?.best ?? calcResult?.fallback ?? null;
+  const candidateToShow = canCalculate ? (calcResult?.best ?? calcResult?.fallback ?? null) : null;
   const targetStat = calcResult?.targetStat ?? "atk";
   const statShort = STAT_SHORT_LABEL[targetStat];
   const currentStatEv = ongoing.evs?.[targetStat] ?? 0;
+
+  const attackerBorder = isDark ? "rgba(96,165,250,0.45)" : "rgba(21,101,192,0.35)";
+  const defenderBorder = isDark ? "rgba(251,146,60,0.45)" : "rgba(194,65,12,0.35)";
+  const attackerBg = isDark ? "rgba(59,130,246,0.04)" : "rgba(21,101,192,0.03)";
+  const defenderBg = isDark ? "rgba(251,146,60,0.04)" : "rgba(194,65,12,0.03)";
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      maxWidth="sm"
+      maxWidth="lg"
       fullWidth
       slotProps={{
         paper: {
           sx: {
             borderRadius: 3,
-            p: 1,
+            p: 0.5,
           },
         },
       }}
     >
-      <DialogTitle sx={{ pb: 1, fontWeight: 700 }}>
-        {t("teamBuilder.offenseModalTitle")}
+      <DialogTitle sx={{ pb: 1.5, fontWeight: 700 }}>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}
+        >
+          <Typography variant="h6" component="span" sx={{ fontWeight: 700 }}>
+            {t("teamBuilder.offenseModalTitle")}
+          </Typography>
+
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+            <Chip
+              label={t("damageCalc.isCrit")}
+              color={isCrit ? "warning" : "default"}
+              variant={isCrit ? "filled" : "outlined"}
+              size="small"
+              clickable
+              onClick={() => setIsCrit(!isCrit)}
+            />
+            <ButtonGroup variant="outlined" size="small" disableElevation>
+              <Button
+                variant={!isDoubles ? "contained" : "outlined"}
+                onClick={() => setIsDoubles(false)}
+              >
+                {t("damageCalc.singles")}
+              </Button>
+              <Button
+                variant={isDoubles ? "contained" : "outlined"}
+                onClick={() => setIsDoubles(true)}
+              >
+                {t("damageCalc.doubles")}
+              </Button>
+            </ButtonGroup>
+          </Stack>
+        </Stack>
       </DialogTitle>
 
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
-        {/* 1. 自分の使用する技 & 仮想敵ポケモン */}
-        <Stack spacing={2}>
-          <FormControl size="small" fullWidth>
-            <InputLabel id="offense-move-label">{t("teamBuilder.offenseMove")}</InputLabel>
-            <Select
-              labelId="offense-move-label"
-              value={effectiveMoveIdentifier}
-              label={t("teamBuilder.offenseMove")}
-              onChange={(e) => setSelectedMoveIdentifier(e.target.value)}
-            >
-              {availableMoves.map((m) => (
-                <MenuItem key={m.id} value={m.identifier}>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                    <Avatar src={typeIcon(m.type)} sx={{ width: 18, height: 18 }} />
-                    <Typography sx={{ fontSize: "0.875rem" }}>
-                      {t(`moves.${m.identifier}.name`)}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      ({t("teamBuilder.offenseMovePower", { power: m.power ?? "-" })})
-                    </Typography>
-                  </Stack>
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        {learnedAttackMoveIds.length === 0 && (
+          <Alert severity="info">{t("teamBuilder.offenseNoAttackMoves")}</Alert>
+        )}
 
-          <Autocomplete
-            options={championsPokemonList}
-            getOptionLabel={(option) => t(`pokemon.${option.identifier}.name`)}
-            value={opponentPokemon}
-            onChange={(_, val) => {
-              if (val) setOpponentIdentifier(val.identifier);
-            }}
-            renderInput={(params) => (
-              <TextField {...params} label={t("teamBuilder.offenseOpponent")} size="small" />
-            )}
-            renderOption={(props, option) => (
-              <Box component="li" {...props} key={option.id} sx={{ display: "flex", gap: 1 }}>
-                <Typography>{t(`pokemon.${option.identifier}.name`)}</Typography>
-              </Box>
-            )}
-          />
-        </Stack>
-
-        {/* 2. 仮想敵の耐久・持ち物 */}
-        <Stack spacing={1.5}>
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1.5}
-            sx={{ alignItems: "center" }}
-          >
-            <TextField
-              label={t("teamBuilder.offenseOpponentHpEv")}
-              type="number"
-              size="small"
-              value={opponentHpEv}
-              onChange={(e) => setOpponentHpEv(Math.max(0, Math.min(32, Number(e.target.value))))}
-              slotProps={{ htmlInput: { min: 0, max: 32 } }}
-              sx={{ width: { xs: "100%", sm: 130 } }}
-            />
-
-            <TextField
-              label={t("teamBuilder.offenseOpponentDefEv")}
-              type="number"
-              size="small"
-              value={opponentDefEv}
-              onChange={(e) => setOpponentDefEv(Math.max(0, Math.min(32, Number(e.target.value))))}
-              slotProps={{ htmlInput: { min: 0, max: 32 } }}
-              sx={{ width: { xs: "100%", sm: 140 } }}
-            />
-
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={opponentDefNatureBoost}
-                  onChange={(e) => setOpponentDefNatureBoost(e.target.checked)}
-                  size="small"
-                />
-              }
-              label={
-                <Typography variant="body2">{t("teamBuilder.offenseDefNature")} (1.1x)</Typography>
-              }
-            />
-          </Stack>
-
-          <FormControl size="small" fullWidth>
-            <InputLabel>{t("teamBuilder.survivalItem")}</InputLabel>
-            <Select
-              value={opponentItem ?? "none"}
-              label={t("teamBuilder.survivalItem")}
-              onChange={(e) => setOpponentItem(e.target.value === "none" ? null : e.target.value)}
-            >
-              <MenuItem value="none">{t("teamBuilder.noItem")}</MenuItem>
-              <MenuItem value="assault-vest">{t("items.assault-vest.name")} (1.5x)</MenuItem>
-              <MenuItem value="sitrus-berry">{t("items.sitrus-berry.name")} (25%)</MenuItem>
-            </Select>
-          </FormControl>
-        </Stack>
-
-        {/* 3. 倒しライン（確定数 & 撃破確率） */}
+        {/* 1. 倒しライン（確定数 & 撃破確率） */}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "center" }}>
           <ToggleButtonGroup
             value={targetHits}
@@ -408,8 +384,9 @@ export function OffenseTuningModal({
           </ToggleButtonGroup>
 
           <FormControl size="small" fullWidth>
-            <InputLabel>{t("teamBuilder.offenseTarget")}</InputLabel>
+            <InputLabel id="offense-target-label">{t("teamBuilder.offenseTarget")}</InputLabel>
             <Select
+              labelId="offense-target-label"
               value={minKoRate}
               label={t("teamBuilder.offenseTarget")}
               onChange={(e) => setMinKoRate(Number(e.target.value))}
@@ -423,46 +400,59 @@ export function OffenseTuningModal({
           </FormControl>
         </Stack>
 
-        {/* 4. 環境設定 (ダブル、相手側の壁) */}
-        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
-          <Chip
-            label={t("teamBuilder.survivalDoubles")}
-            color={isDoubles ? "primary" : "default"}
-            variant={isDoubles ? "filled" : "outlined"}
-            size="small"
-            clickable
-            onClick={() => setIsDoubles(!isDoubles)}
+        {/* 2. 共通ダメージ計算パネル（攻撃側：自分 / 防御側：仮想敵） */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "minmax(0, 1fr)",
+              md: "repeat(2, minmax(0, 1fr))",
+            },
+            gap: 2,
+          }}
+        >
+          <PokemonPanel
+            label={t("damageCalc.attacker")}
+            role="attacker"
+            value={attacker}
+            onChange={setAttacker}
+            activeMove={attacker.move}
+            isDoubles={isDoubles}
+            lockedPokemon
+            allowedMoveIds={learnedAttackMoveIds}
+            sx={{ borderColor: attackerBorder, bgcolor: attackerBg }}
           />
-          <Chip
-            label={t("teamBuilder.survivalReflect")}
-            color={reflect ? "info" : "default"}
-            variant={reflect ? "filled" : "outlined"}
-            size="small"
-            clickable
-            onClick={() => setReflect(!reflect)}
+          <PokemonPanel
+            label={t("damageCalc.defender")}
+            role="defender"
+            value={defender}
+            onChange={setDefender}
+            activeMove={attacker.move}
+            isDoubles={isDoubles}
+            screens={screens}
+            onScreensChange={setScreens}
+            sx={{ borderColor: defenderBorder, bgcolor: defenderBg }}
           />
-          <Chip
-            label={t("teamBuilder.survivalLightScreen")}
-            color={lightScreen ? "info" : "default"}
-            variant={lightScreen ? "filled" : "outlined"}
-            size="small"
-            clickable
-            onClick={() => setLightScreen(!lightScreen)}
-          />
-          <Chip
-            label={t("teamBuilder.survivalAuroraVeil")}
-            color={auroraVeil ? "info" : "default"}
-            variant={auroraVeil ? "filled" : "outlined"}
-            size="small"
-            clickable
-            onClick={() => setAuroraVeil(!auroraVeil)}
-          />
-        </Stack>
+        </Box>
+
+        {/* 3. 共通フィールド条件パネル（天候・フィールド・場の効果） */}
+        <FieldConditionsPanel
+          weather={weather}
+          onWeatherChange={setWeather}
+          terrain={terrain}
+          onTerrainChange={setTerrain}
+          fairyAura={fairyAura}
+          onFairyAuraChange={setFairyAura}
+          wonderRoom={wonderRoom}
+          onWonderRoomChange={setWonderRoom}
+          gravity={gravity}
+          onGravityChange={setGravity}
+        />
 
         <Divider />
 
-        {/* 5. 最適化計算結果のプレビュー */}
-        {isCalculating && <LinearProgress />}
+        {/* 4. 最適化計算結果のプレビュー */}
+        {canCalculate && isCalculating && <LinearProgress />}
 
         {candidateToShow && (
           <Box
@@ -489,7 +479,7 @@ export function OffenseTuningModal({
                   : t("teamBuilder.offenseFailed")}
               </Typography>
 
-              {/* 1. 調整後の目標配分 */}
+              {/* 調整後の目標配分 */}
               <Box
                 sx={{
                   p: 1.5,
@@ -550,7 +540,7 @@ export function OffenseTuningModal({
                 )}
               </Box>
 
-              {/* 2. 現在の配分での状況 */}
+              {/* 現在の配分での状況 */}
               <Box
                 sx={{
                   p: 1.5,

@@ -1,10 +1,6 @@
 import { MAX_EV_PER_STAT } from "@/store/team/lint";
 import { calcStatus } from "@/data/utility/training";
-import {
-  resolveDamageInput,
-  type ResolveContext,
-  type PokemonPanelState,
-} from "@/lib/damage/resolve";
+import { resolveDamageInput, type ResolveContext } from "@/lib/damage/resolve";
 import { calculate } from "@/lib/damage/engine";
 import { resolveSitrusBerryConfig } from "@/lib/damage/analysis";
 
@@ -52,23 +48,9 @@ export interface OffenseOptimizationResult {
 }
 
 export interface OffenseTuningContext {
-  attackerBase: {
-    identifier: string;
-    move: string;
-    nature: { plus?: string | null; minus?: string | null };
-    baseStats: { atk: number; def: number; spa: number };
-    item?: string | null;
-    ability?: string | null;
-  };
-  defender: PokemonPanelState;
+  resolveContext: ResolveContext;
+  attackerBaseStats: { atk: number; def: number; spa: number };
   defenderMaxHp: number;
-  environment: {
-    weather?: ResolveContext["weather"];
-    terrain?: ResolveContext["terrain"];
-    isDoubles?: boolean;
-    screens?: ResolveContext["screens"];
-    isCrit?: boolean;
-  };
   availablePool: number;
   options?: OffenseOptions;
 }
@@ -78,16 +60,17 @@ export interface OffenseTuningContext {
  */
 export function calcKoProbability(
   rolls: readonly number[],
-  defenderMaxHp: number,
+  defenderTargetHp: number,
   targetHits: 1 | 2,
   sitrusBerry?: { active: boolean; healAmount: number; threshold: number },
+  defenderMaxHp: number = defenderTargetHp,
 ): { koCombinations: number; totalCombinations: number; koRate: number } {
-  if (defenderMaxHp <= 0) {
+  if (defenderTargetHp <= 0) {
     return { koCombinations: 16, totalCombinations: 16, koRate: 1 };
   }
 
   if (targetHits === 1) {
-    const koCombinations = rolls.filter((dmg) => dmg >= defenderMaxHp).length;
+    const koCombinations = rolls.filter((dmg) => dmg >= defenderTargetHp).length;
     return {
       koCombinations,
       totalCombinations: 16,
@@ -97,11 +80,11 @@ export function calcKoProbability(
 
   let koCombinations = 0;
   for (const r1 of rolls) {
-    if (r1 >= defenderMaxHp) {
+    if (r1 >= defenderTargetHp) {
       koCombinations += 16;
       continue;
     }
-    let hpAfterFirst = defenderMaxHp - r1;
+    let hpAfterFirst = defenderTargetHp - r1;
     if (sitrusBerry?.active && hpAfterFirst <= sitrusBerry.threshold) {
       hpAfterFirst = Math.min(defenderMaxHp, hpAfterFirst + sitrusBerry.healAmount);
     }
@@ -119,54 +102,19 @@ export function calcKoProbability(
   };
 }
 
-function getNatureMultiplier(
-  nature: { plus?: string | null; minus?: string | null },
-  stat: OffenseStatKey,
-): number {
-  if (nature.plus === stat) return 1.1;
-  if (nature.minus === stat) return 0.9;
-  return 1.0;
-}
-
-function buildResolveContext(
-  ctx: Omit<OffenseTuningContext, "availablePool" | "options">,
-  evAtk: number,
-  evSpa: number,
-  evDef: number,
+function withAttackerEv(
+  resolveContext: ResolveContext,
+  targetStat: OffenseStatKey,
+  ev: number,
 ): ResolveContext {
-  const { attackerBase, defender, environment } = ctx;
   return {
+    ...resolveContext,
     attacker: {
-      identifier: attackerBase.identifier,
-      move: attackerBase.move,
-      ability: attackerBase.ability ?? null,
-      item: attackerBase.item ?? null,
-      boosts: {},
-      evHp: 0,
-      evAtk,
-      evDef,
-      evSpa,
-      evSpd: 0,
-      evSpe: 0,
-      hpPercent: 100,
-      conditions: {},
-      moveConditions: {},
-      itemConditions: {},
-      natures: {
-        atk: getNatureMultiplier(attackerBase.nature, "atk"),
-        def: getNatureMultiplier(attackerBase.nature, "def"),
-        spa: getNatureMultiplier(attackerBase.nature, "spa"),
-      },
+      ...resolveContext.attacker,
+      ...(targetStat === "atk" ? { evAtk: ev } : {}),
+      ...(targetStat === "spa" ? { evSpa: ev } : {}),
+      ...(targetStat === "def" ? { evDef: ev } : {}),
     },
-    defender,
-    weather: environment.weather ?? "none",
-    terrain: environment.terrain ?? "none",
-    fairyAura: false,
-    wonderRoom: false,
-    gravity: false,
-    screens: environment.screens ?? { reflect: false, lightScreen: false, auroraVeil: false },
-    isDoubles: environment.isDoubles ?? true,
-    isCrit: environment.isCrit ?? false,
   };
 }
 
@@ -176,17 +124,16 @@ function buildResolveContext(
 export function detectOffenseStat(
   ctx: Omit<OffenseTuningContext, "availablePool" | "options">,
 ): OffenseStatKey | null {
-  const probe0 = resolveDamageInput(buildResolveContext(ctx, 0, 0, 0));
-  if (!probe0) return null;
+  const probeBase = resolveDamageInput(ctx.resolveContext);
+  if (!probeBase) return null;
 
-  const probeAtk = resolveDamageInput(buildResolveContext(ctx, 32, 0, 0));
-  if (probeAtk && probeAtk.attack !== probe0.attack) return "atk";
-
-  const probeSpa = resolveDamageInput(buildResolveContext(ctx, 0, 32, 0));
-  if (probeSpa && probeSpa.attack !== probe0.attack) return "spa";
-
-  const probeDef = resolveDamageInput(buildResolveContext(ctx, 0, 0, 32));
-  if (probeDef && probeDef.attack !== probe0.attack) return "def";
+  for (const stat of ["atk", "spa", "def"] as const) {
+    const p0 = resolveDamageInput(withAttackerEv(ctx.resolveContext, stat, 0));
+    const p32 = resolveDamageInput(withAttackerEv(ctx.resolveContext, stat, MAX_EV_PER_STAT));
+    if (p0 && p32 && p32.attack !== p0.attack) {
+      return stat;
+    }
+  }
 
   // イカサマ等の攻撃側実数値に依存しない技はデフォルト atk
   return "atk";
@@ -202,29 +149,36 @@ export async function evaluateOffenseAtEv(
   targetHits: 1 | 2,
 ): Promise<OffenseCandidate | null> {
   const clampedEv = Math.max(0, Math.min(MAX_EV_PER_STAT, ev));
-  const evAtk = targetStat === "atk" ? clampedEv : 0;
-  const evSpa = targetStat === "spa" ? clampedEv : 0;
-  const evDef = targetStat === "def" ? clampedEv : 0;
+  const resolvedCtx = withAttackerEv(ctx.resolveContext, targetStat, clampedEv);
 
-  const damageInput = resolveDamageInput(buildResolveContext(ctx, evAtk, evSpa, evDef));
+  const damageInput = resolveDamageInput(resolvedCtx);
   if (!damageInput) return null;
 
   const damageOutput = await calculate(damageInput);
   const sitrus = resolveSitrusBerryConfig({
     maxHp: ctx.defenderMaxHp,
-    defenderItem: ctx.defender.item,
-    defenderAbility: ctx.defender.ability,
-    attackerAbility: ctx.attackerBase.ability ?? null,
-    moveId: ctx.attackerBase.move,
+    defenderItem: ctx.resolveContext.defender.item,
+    defenderAbility: ctx.resolveContext.defender.ability,
+    attackerAbility: ctx.resolveContext.attacker.ability,
+    moveId: ctx.resolveContext.attacker.move ?? "",
   });
 
-  const prob = calcKoProbability(damageOutput.rolls, ctx.defenderMaxHp, targetHits, sitrus);
-  const baseStat = ctx.attackerBase.baseStats[targetStat];
-  const statValue = calcStatus(
-    baseStat,
-    clampedEv,
-    getNatureMultiplier(ctx.attackerBase.nature, targetStat),
+  const hpPercent = ctx.resolveContext.defender.hpPercent ?? 100;
+  const defenderTargetHp =
+    hpPercent >= 100
+      ? ctx.defenderMaxHp
+      : Math.max(1, Math.floor((ctx.defenderMaxHp * hpPercent) / 100));
+
+  const prob = calcKoProbability(
+    damageOutput.rolls,
+    defenderTargetHp,
+    targetHits,
+    sitrus,
+    ctx.defenderMaxHp,
   );
+  const baseStat = ctx.attackerBaseStats[targetStat];
+  const natureMultiplier = ctx.resolveContext.attacker.natures?.[targetStat] ?? 1.0;
+  const statValue = calcStatus(baseStat, clampedEv, natureMultiplier);
 
   return {
     targetStat,
@@ -235,7 +189,7 @@ export async function evaluateOffenseAtEv(
     koRate: prob.koRate,
     minDamage: damageOutput.min,
     maxDamage: damageOutput.max,
-    defenderMaxHp: ctx.defenderMaxHp,
+    defenderMaxHp: defenderTargetHp,
   };
 }
 

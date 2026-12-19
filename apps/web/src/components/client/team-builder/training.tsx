@@ -1720,6 +1720,7 @@ export function Training({
         }}
         ongoing={ongoing!}
         activePokemon={activePokemon}
+        displayedAbilityId={displayedAbility}
         remainingEvs={remainingEvs}
       />
 

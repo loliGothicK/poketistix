@@ -1,10 +1,6 @@
 import { MAX_EV_PER_STAT, MAX_EV_TOTAL } from "@/store/team/lint";
 import { calcHp, calcStatus } from "@/data/utility/training";
-import {
-  resolveDamageInput,
-  type ResolveContext,
-  type PokemonPanelState,
-} from "@/lib/damage/resolve";
+import { resolveDamageInput, type ResolveContext } from "@/lib/damage/resolve";
 import { calculate } from "@/lib/damage/engine";
 
 export type SurvivalTargetType =
@@ -54,21 +50,8 @@ export interface SurvivalOptimizationResult {
 }
 
 export interface SurvivalTuningContext {
-  attacker: PokemonPanelState;
-  defenderBase: {
-    identifier: string;
-    nature: { plus?: string | null; minus?: string | null };
-    baseStats: { hp: number; def: number; spd: number };
-    item?: string | null;
-    ability?: string | null;
-  };
-  environment: {
-    weather?: ResolveContext["weather"];
-    terrain?: ResolveContext["terrain"];
-    isDoubles?: boolean;
-    screens?: ResolveContext["screens"];
-    isCrit?: boolean;
-  };
+  resolveContext: ResolveContext;
+  defenderBaseStats: { hp: number; def: number; spd: number };
   availablePool: number;
   options?: SurvivalOptions;
 }
@@ -79,7 +62,7 @@ export interface SurvivalTuningContext {
 export async function optimizeSurvival(
   ctx: SurvivalTuningContext,
 ): Promise<SurvivalOptimizationResult> {
-  const { attacker, defenderBase, environment, availablePool, options } = ctx;
+  const { resolveContext, defenderBaseStats, availablePool, options } = ctx;
   const minRollsRequired = options?.minSurvivingRolls ?? 16;
   const pool = Math.max(0, Math.min(MAX_EV_TOTAL, availablePool));
 
@@ -87,66 +70,32 @@ export async function optimizeSurvival(
   const minB = Math.max(0, Math.min(MAX_EV_PER_STAT, options?.minEvs?.def ?? 0));
   const minD = Math.max(0, Math.min(MAX_EV_PER_STAT, options?.minEvs?.spd ?? 0));
 
-  const defMultiplier =
-    defenderBase.nature.plus === "def" ? 1.1 : defenderBase.nature.minus === "def" ? 0.9 : 1.0;
-  const spdMultiplier =
-    defenderBase.nature.plus === "spd" ? 1.1 : defenderBase.nature.minus === "spd" ? 0.9 : 1.0;
+  const defMultiplier = resolveContext.defender.natures?.def ?? 1.0;
+  const spdMultiplier = resolveContext.defender.natures?.spd ?? 1.0;
+  const hpPercent = resolveContext.defender.hpPercent ?? 100;
 
   let bestCandidate: SurvivalCandidate | null = null;
   let bestFallback: SurvivalCandidate | null = null;
 
   // 相手の技が Def か SpD のどちらを参照するかを判定
-  const probeCtx: ResolveContext = {
-    attacker,
-    defender: {
-      identifier: defenderBase.identifier,
-      move: null,
-      ability: defenderBase.ability ?? null,
-      item: defenderBase.item ?? null,
-      boosts: {},
-      evHp: 0,
-      evAtk: 0,
-      evDef: 0,
-      evSpa: 0,
-      evSpd: 0,
-      evSpe: 0,
-      hpPercent: 100,
-      conditions: {},
-      moveConditions: {},
-      itemConditions: {},
-      natures: {
-        def: 1.0,
-        spd: 1.0,
-      },
-    },
-    weather: environment.weather ?? "none",
-    terrain: environment.terrain ?? "none",
-    fairyAura: false,
-    wonderRoom: false,
-    gravity: false,
-    screens: environment.screens ?? { reflect: false, lightScreen: false, auroraVeil: false },
-    isDoubles: environment.isDoubles ?? true,
-    isCrit: environment.isCrit ?? false,
-  };
-
-  const probe0 = resolveDamageInput(probeCtx);
+  const probe0 = resolveDamageInput({
+    ...resolveContext,
+    defender: { ...resolveContext.defender, evDef: 0 },
+  });
   if (!probe0) {
     return { achieved: false, best: null, fallback: null };
   }
-  const probeDefCtx: ResolveContext = {
-    ...probeCtx,
-    defender: {
-      ...probeCtx.defender,
-      evDef: 32,
-    },
-  };
-  const probeDef = resolveDamageInput(probeDefCtx);
+  const probeDef = resolveDamageInput({
+    ...resolveContext,
+    defender: { ...resolveContext.defender, evDef: MAX_EV_PER_STAT },
+  });
   const targetsDef = probeDef?.defense !== probe0.defense;
 
   const maxH = Math.min(pool - minB - minD, MAX_EV_PER_STAT);
 
   for (let evH = minH; evH <= maxH; evH++) {
-    const H = calcHp(defenderBase.baseStats.hp, evH);
+    const maxHp = calcHp(defenderBaseStats.hp, evH);
+    const currentHp = hpPercent >= 100 ? maxHp : Math.max(1, Math.floor((maxHp * hpPercent) / 100));
 
     const maxDefStat = targetsDef
       ? Math.min(pool - evH - minD, MAX_EV_PER_STAT)
@@ -158,49 +107,26 @@ export async function optimizeSurvival(
       const evB = targetsDef ? evTarget : minB;
       const evD = targetsDef ? minD : evTarget;
 
-      const B = calcStatus(defenderBase.baseStats.def, evB, defMultiplier);
-      const D = calcStatus(defenderBase.baseStats.spd, evD, spdMultiplier);
+      const B = calcStatus(defenderBaseStats.def, evB, defMultiplier);
+      const D = calcStatus(defenderBaseStats.spd, evD, spdMultiplier);
 
-      const resolveCtx: ResolveContext = {
-        attacker,
+      const iterCtx: ResolveContext = {
+        ...resolveContext,
         defender: {
-          identifier: defenderBase.identifier,
-          move: null,
-          ability: defenderBase.ability ?? null,
-          item: defenderBase.item ?? null,
-          boosts: {},
+          ...resolveContext.defender,
           evHp: evH,
-          evAtk: 0,
           evDef: evB,
-          evSpa: 0,
           evSpd: evD,
-          evSpe: 0,
-          hpPercent: 100,
-          conditions: {},
-          moveConditions: {},
-          itemConditions: {},
-          natures: {
-            def: defMultiplier,
-            spd: spdMultiplier,
-          },
         },
-        weather: environment.weather ?? "none",
-        terrain: environment.terrain ?? "none",
-        fairyAura: false,
-        wonderRoom: false,
-        gravity: false,
-        screens: environment.screens ?? { reflect: false, lightScreen: false, auroraVeil: false },
-        isDoubles: environment.isDoubles ?? true,
-        isCrit: environment.isCrit ?? false,
       };
 
-      const damageInput = resolveDamageInput(resolveCtx);
+      const damageInput = resolveDamageInput(iterCtx);
       if (!damageInput) continue;
 
       const damageOutput = await calculate(damageInput);
       // rolls は16個の昇順ダメージ
-      // 耐える条件: damage < H
-      const survivingRolls = damageOutput.rolls.filter((dmg) => dmg < H).length;
+      // 耐える条件: damage < currentHp
+      const survivingRolls = damageOutput.rolls.filter((dmg) => dmg < currentHp).length;
       const totalUsed = evH + evB + evD;
 
       const candidate: SurvivalCandidate = {
@@ -209,7 +135,7 @@ export async function optimizeSurvival(
         survivingRolls,
         survivalRate: survivingRolls / 16,
         maxDamage: damageOutput.max,
-        hpStat: H,
+        hpStat: currentHp,
         defStat: B,
         spdStat: D,
       };
