@@ -494,6 +494,31 @@ describe("segmentFramesIntoMatches", () => {
   });
 });
 
+function createTargetSelectRgba(slot: "p2a" | "p2b" | "p1a" | "p1b"): Uint8ClampedArray {
+  const buf = new Uint8ClampedArray(W * H * 4);
+  const centers: Record<"p2a" | "p2b" | "p1a" | "p1b", [number, number]> = {
+    p2a: [720, 330],
+    p2b: [1210, 330],
+    p1a: [720, 670],
+    p1b: [1210, 670],
+  };
+  const [cx, cy] = centers[slot];
+  // Soft lime highlight on the selected target slot card
+  fillNormRect(
+    buf,
+    (cx - 160) / 1920,
+    (cy - 60) / 1080,
+    (cx + 160) / 1920,
+    (cy + 60) / 1080,
+    195,
+    225,
+    110,
+  );
+  // Target selection panel area (non-zero luma hash so OCR triggers)
+  fillNormRect(buf, 1090 / 1920, 515 / 1080, 1405 / 1920, 580 / 1080, 40, 45, 60);
+  return buf;
+}
+
 describe("VideoKifuAnalyzer.analyzeMatches", () => {
   it("detects and analyzes 2 consecutive matches in one video without cross-match state bleed", async () => {
     const parsedTeam = importSets(TEST_POKEPASTE);
@@ -515,7 +540,7 @@ describe("VideoKifuAnalyzer.analyzeMatches", () => {
     const durationSec = 320;
     const timeline = new Map<
       number,
-      { rgba: Uint8ClampedArray; msg?: string; ratingText?: string }
+      { rgba: Uint8ClampedArray; msg?: string; ratingText?: string; targetPanelText?: string }
     >();
     const teamPreviewRgba = createTeamPreviewRgba();
     const commandSelectRgba = createCommandSelectRgba();
@@ -536,7 +561,11 @@ describe("VideoKifuAnalyzer.analyzeMatches", () => {
       msg: "ゆけっ！ ゲンガー！ ガオガエン！",
     });
     timeline.set(34, { rgba: moveTime45Rgba });
-    for (let t = 35; t <= 58; t++) timeline.set(t, { rgba: commandSelectRgba });
+    for (let t = 35; t <= 57; t++) timeline.set(t, { rgba: commandSelectRgba });
+    timeline.set(58, {
+      rgba: createTargetSelectRgba("p2b"),
+      targetPanelText: "シャドーボール",
+    });
     timeline.set(60, {
       rgba: createMessageRgba(3),
       msg: "ゲンガーの シャドーボール！",
@@ -611,6 +640,9 @@ describe("VideoKifuAnalyzer.analyzeMatches", () => {
         if (rect === DEFAULT_CHAMPIONS_ROI_LAYOUT.messageBox) {
           return entry.msg ?? null;
         }
+        if (rect === DEFAULT_CHAMPIONS_ROI_LAYOUT.targetSelectionPanel) {
+          return entry.targetPanelText ?? null;
+        }
         return null;
       },
     };
@@ -663,7 +695,10 @@ describe("VideoKifuAnalyzer.analyzeMatches", () => {
     const myTeam = parsedTeam.right.members.filter((m): m is NonNullable<typeof m> => m !== null);
 
     const durationSec = 180;
-    const timeline = new Map<number, { rgba: Uint8ClampedArray; msg?: string }>();
+    const timeline = new Map<
+      number,
+      { rgba: Uint8ClampedArray; msg?: string; targetPanelText?: string }
+    >();
     const moveTime45Rgba = createMoveTime45Rgba();
     const winResultRgba = createResultOutcomeRgba("WIN");
 
@@ -682,9 +717,17 @@ describe("VideoKifuAnalyzer.analyzeMatches", () => {
       msg: "ゆけっ！ ゴリランダー！ ドドゲザン！",
     });
     timeline.set(102, { rgba: moveTime45Rgba });
+    timeline.set(106, {
+      rgba: createTargetSelectRgba("p2b"),
+      targetPanelText: "グラススライダー",
+    });
     timeline.set(110, {
       rgba: createMessageRgba(5),
       msg: "ゴリランダーの グラススライダー！",
+    });
+    timeline.set(113, {
+      rgba: createMessageRgba(6),
+      msg: "相手の ペリッパーは たおれた！",
     });
     for (let t = 120; t <= 126; t++) timeline.set(t, { rgba: winResultRgba });
 
@@ -708,6 +751,9 @@ describe("VideoKifuAnalyzer.analyzeMatches", () => {
       async recognizeRoiText(rect: NormalizedRect): Promise<string | null> {
         if (rect === DEFAULT_CHAMPIONS_ROI_LAYOUT.messageBox) {
           return timeline.get(currentSec)?.msg ?? null;
+        }
+        if (rect === DEFAULT_CHAMPIONS_ROI_LAYOUT.targetSelectionPanel) {
+          return timeline.get(currentSec)?.targetPanelText ?? null;
         }
         return null;
       },

@@ -164,6 +164,8 @@ Each turn begins with active field conditions (`@field`), a board snapshot (`@st
   - Move: `<move_id> [<target_slot>] [+mega]` (e.g., `shadow-ball p2b +mega`)
   - Switch: `switch <species>` (e.g., `switch incineroar`)
   - Unknown / Pass: `?` / `pass`
+  - **Target Requirement & Omission Rule**: `<target_slot>` is **required by default**. It may be omitted only when the target is self-evident from the move itself (`self`, `user's-side`, `opponent's-side`, `entire-field`, or non-targeted spread moves such as `all-opponents`, `all-pokemon`, and `all-allies`).
+  - **No Inference from Landing Target**: The `@cmd` target represents the slot selected during command input, NOT the slot the move eventually hit. In Double Battles, redirection (`follow-me`, `rage-powder`, `lightning-rod`, `storm-drain`, etc.) and target-faint retargeting can cause the executed target to differ from the chosen target; therefore, `@cmd` targets must never be inferred backward from move execution results.
 
 ```pbn
 @turn 4 @t=320000ms
@@ -190,28 +192,30 @@ Turn events are written chronologically, one event per line, with causal reactio
 
 ### 6.1 Event Commands
 
-| Command   | Syntax                                        | Description & Examples                                                                                                                        |
-| :-------- | :-------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mega`    | `mega <slot> <species>`                       | Mega Evolution. e.g., `mega p1a gengar-mega`                                                                                                  |
-| `move`    | `move <slot> <move_id> [{ ... }]`             | Move execution. Inline outcome (`{ protected }`, `{ missed }`, `{ failed }`, `{ immune }`) or multi-line block for target damage and effects. |
-| `switch`  | `switch <slot> <species> <hp> [{ ... }]`      | Switch-in. Entry abilities and weather/terrain changes are nested inside `{ ... }`.                                                           |
-| `ability` | `ability <slot> <ability_id>`                 | Ability activation. e.g., `ability p1b intimidate`                                                                                            |
-| `item`    | `item <slot> <item_id>`                       | Item activation or consumption. e.g., `item p1a occa-berry`                                                                                   |
-| `damage`  | `damage <slot> <before> -> <after> [<cause>]` | Residual, recoil, or chip damage. e.g., `damage p1b 110/202 -> 60/202 [recoil]`, `damage p2b 90% -> 84% [sandstorm]`                          |
-| `heal`    | `heal <slot> <before> -> <after> [<cause>]`   | HP recovery. e.g., `heal p1b 84/202 -> 134/202 [sitrus-berry]`, `heal p1a 146/215 -> 159/215 [leftovers]`                                     |
-| `boost`   | `boost <slot> <stat> <+N\|-N>`                | Stat stage change (`atk`, `def`, `spa`, `spd`, `spe`, `accuracy`, `evasion`). e.g., `boost p2b atk -1`                                        |
-| `status`  | `status <slot> <+status\|-status>`            | Status or volatile condition applied/cured. e.g., `status p1a +brn`, `status p2a +destiny-bond`                                               |
-| `cant`    | `cant <slot> <reason>`                        | Unable to move. e.g., `cant p2b flinch`, `cant p1a par`                                                                                       |
-| `perish`  | `perish <slot> <count> [{ faint <slot> }]`    | Perish Song countdown (`3` / `2` / `1` / `0`). Reaching `0` wraps the faint inside `{ faint <slot> }`.                                        |
-| `faint`   | `faint <slot> [<cause>]`                      | Pokémon fainted. Direct causes such as Destiny Bond are annotated as `[destiny-bond]`.                                                        |
-| `weather` | `weather <Weather>`                           | Weather change (`Rain`, `HarshSunlight`, `Sandstorm`, `Snow`, `None`).                                                                        |
-| `terrain` | `terrain <Terrain>`                           | Terrain change (`Electric`, `Grassy`, `Misty`, `Psychic`, `None`).                                                                            |
-| `field`   | `field <condition> <on\|off>`                 | Whole-field condition (`trick-room`, `gravity`, `wonder-room`, `magic-room`, etc.).                                                           |
-| `side`    | `side <p1\|p2> <condition> <on\|off>`         | Side condition (`tailwind`, `reflect`, `light-screen`, `aurora-veil`, `wide-guard`, etc.).                                                    |
+| Command   | Syntax                                          | Description & Examples                                                                                                                                                                                                      |
+| :-------- | :---------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mega`    | `mega <slot> <species>`                         | Mega Evolution. e.g., `mega p1a gengar-mega`                                                                                                                                                                                |
+| `move`    | `move <slot> <move_id> [-> <target>] [{ ... }]` | Move execution. Target is required by default (omitted only when self-evident from the move). Inline outcome (`{ protected }`, `{ missed }`, `{ failed }`, `{ immune }`) or multi-line block for target damage and effects. |
+| `switch`  | `switch <slot> <species> <hp> [{ ... }]`        | Switch-in. Entry abilities and weather/terrain changes are nested inside `{ ... }`.                                                                                                                                         |
+| `ability` | `ability <slot> <ability_id>`                   | Ability activation. e.g., `ability p1b intimidate`                                                                                                                                                                          |
+| `item`    | `item <slot> <item_id>`                         | Item activation or consumption. e.g., `item p1a occa-berry`                                                                                                                                                                 |
+| `damage`  | `damage <slot> <before> -> <after> [<cause>]`   | Residual, recoil, or chip damage. e.g., `damage p1b 110/202 -> 60/202 [recoil]`, `damage p2b 90% -> 84% [sandstorm]`                                                                                                        |
+| `heal`    | `heal <slot> <before> -> <after> [<cause>]`     | HP recovery. e.g., `heal p1b 84/202 -> 134/202 [sitrus-berry]`, `heal p1a 146/215 -> 159/215 [leftovers]`                                                                                                                   |
+| `boost`   | `boost <slot> <stat> <+N\|-N>`                  | Stat stage change (`atk`, `def`, `spa`, `spd`, `spe`, `accuracy`, `evasion`). e.g., `boost p2b atk -1`                                                                                                                      |
+| `status`  | `status <slot> <+status\|-status>`              | Status or volatile condition applied/cured. e.g., `status p1a +brn`, `status p2a +destiny-bond`                                                                                                                             |
+| `cant`    | `cant <slot> <reason>`                          | Unable to move. e.g., `cant p2b flinch`, `cant p1a par`                                                                                                                                                                     |
+| `perish`  | `perish <slot> <count> [{ faint <slot> }]`      | Perish Song countdown (`3` / `2` / `1` / `0`). Reaching `0` wraps the faint inside `{ faint <slot> }`.                                                                                                                      |
+| `faint`   | `faint <slot> [<cause>]`                        | Pokémon fainted. Direct causes such as Destiny Bond are annotated as `[destiny-bond]`.                                                                                                                                      |
+| `weather` | `weather <Weather>`                             | Weather change (`Rain`, `HarshSunlight`, `Sandstorm`, `Snow`, `None`).                                                                                                                                                      |
+| `terrain` | `terrain <Terrain>`                             | Terrain change (`Electric`, `Grassy`, `Misty`, `Psychic`, `None`).                                                                                                                                                          |
+| `field`   | `field <condition> <on\|off>`                   | Whole-field condition (`trick-room`, `gravity`, `wonder-room`, `magic-room`, etc.).                                                                                                                                         |
+| `side`    | `side <p1\|p2> <condition> <on\|off>`           | Side condition (`tailwind`, `reflect`, `light-screen`, `aurora-veil`, `wide-guard`, etc.).                                                                                                                                  |
 
-### 6.2 Target Outcomes & Reactions Inside `move`
+### 6.2 `move` Target Rules, Target Lines & Reactions
 
-Inside a `move` block, target HP changes are written concisely as `<slot>: <before> -> <after>`. Reactions triggered by the hit (berries, abilities, etc.) are nested inside a child `{ ... }` scope:
+- **Target Required by Default**: Any move that selects a target must record its target. Omission is allowed only when the target is self-evident from the move itself (self, field/side, or spread moves).
+- **Notation**: When the target is explicitly written as `<slot>: <before> -> <after>` inside a multi-line block, `-> <target>` on the `move` header may be omitted. For single-target moves with inline outcomes that have no target line (`{ protected }`, `{ missed }`, `{ immune }`), write `move <slot> <move_id> -> <target> { ... }`.
+- Inside a `move` block, target HP changes are written concisely as `<slot>: <before> -> <after>`. Reactions triggered by the hit (berries, abilities, etc.) are nested inside a child `{ ... }` scope:
 
 ```pbn
   move p2a eruption {

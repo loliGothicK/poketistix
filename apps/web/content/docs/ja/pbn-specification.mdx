@@ -164,6 +164,8 @@ CTS では種族スラッグのみを記述します。OTS や判明情報を追
   - 技使用: `<move_id> [<target_slot>] [+mega]`（例: `shadow-ball p2b +mega`）
   - 交代: `switch <species>`（例: `switch incineroar`）
   - 未確定 / パス: `?` / `pass`
+  - **ターゲット指定の原則（必須と省略条件）**: ターゲットスロット `<target_slot>` は **原則必須** です。省略できるのは、技の仕様上対象が一意に自明な場合（自分対象 `self`、味方／相手の場 `user's-side` / `opponent's-side`、全体の場 `entire-field`、対象選択不要の範囲技 `all-opponents` / `all-pokemon` / `all-allies`）に限られます。
+  - **着弾先からの逆算禁止**: `@cmd` に記録するターゲットは「コマンド選択時にプレイヤーが指定したスロット」であり、実際に技が飛んだ先（着弾結果）とは別物です。ダブルバトルでは引き寄せ（`follow-me` / `rage-powder` / `lightning-rod` / `storm-drain` 等）や対象撃破による「流れ（自動リダイレクト）」で指定先と着弾先がズレるため、技の着弾結果から `@cmd` のターゲットを推定してはなりません。
 
 ```pbn
 @turn 4 @t=320000ms
@@ -190,28 +192,30 @@ CTS では種族スラッグのみを記述します。OTS や判明情報を追
 
 ### 6.1 イベント一覧
 
-| コマンド  | 構文                                          | 説明・例                                                                                                                            |
-| :-------- | :-------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
-| `mega`    | `mega <slot> <species>`                       | メガシンカ。例: `mega p1a gengar-mega`                                                                                              |
-| `move`    | `move <slot> <move_id> [{ ... }]`             | 技の発動。単行結果（`{ protected }`, `{ missed }`, `{ failed }`, `{ immune }`）または複数行ブロックで対象ダメージ・追加効果を内包。 |
-| `switch`  | `switch <slot> <species> <hp> [{ ... }]`      | 交代・繰り出し。入場時特性や天候・フィールド変化を `{ ... }` に内包。                                                               |
-| `ability` | `ability <slot> <ability_id>`                 | 特性の発動。例: `ability p1b intimidate`                                                                                            |
-| `item`    | `item <slot> <item_id>`                       | もちものの発動・消費。例: `item p1a occa-berry`                                                                                     |
-| `damage`  | `damage <slot> <before> -> <after> [<cause>]` | 定数ダメージ・反動・スリップダメージ等。例: `damage p1b 110/202 -> 60/202 [recoil]`、`damage p2b 90% -> 84% [sandstorm]`            |
-| `heal`    | `heal <slot> <before> -> <after> [<cause>]`   | HP 回復。例: `heal p1b 84/202 -> 134/202 [sitrus-berry]`、`heal p1a 146/215 -> 159/215 [leftovers]`                                 |
-| `boost`   | `boost <slot> <stat> <+N\|-N>`                | 能力ランク変化（`atk`, `def`, `spa`, `spd`, `spe`, `accuracy`, `evasion`）。例: `boost p2b atk -1`                                  |
-| `status`  | `status <slot> <+status\|-status>`            | 状態異常・状態変化の付与または解除。例: `status p1a +brn`、`status p2a +destiny-bond`                                               |
-| `cant`    | `cant <slot> <reason>`                        | 行動不能。例: `cant p2b flinch`、`cant p1a par`                                                                                     |
-| `perish`  | `perish <slot> <count> [{ faint <slot> }]`    | ほろびのうたの残りカウント（`3` / `2` / `1` / `0`）。`0` 到達時は `{ faint <slot> }` でひんしを内包。                               |
-| `faint`   | `faint <slot> [<cause>]`                      | 戦闘不能。みちづれ等の直接要因がある場合は `[destiny-bond]` を付与。                                                                |
-| `weather` | `weather <Weather>`                           | 天候変化（`Rain`, `HarshSunlight`, `Sandstorm`, `Snow`, `None`）。                                                                  |
-| `terrain` | `terrain <Terrain>`                           | フィールド変化（`Electric`, `Grassy`, `Misty`, `Psychic`, `None`）。                                                                |
-| `field`   | `field <condition> <on\|off>`                 | 全体場の変化（`trick-room`, `gravity`, `wonder-room`, `magic-room` 等）。                                                           |
-| `side`    | `side <p1\|p2> <condition> <on\|off>`         | サイド条件の変化（`tailwind`, `reflect`, `light-screen`, `aurora-veil`, `wide-guard` 等）。                                         |
+| コマンド  | 構文                                            | 説明・例                                                                                                                                                                                          |
+| :-------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mega`    | `mega <slot> <species>`                         | メガシンカ。例: `mega p1a gengar-mega`                                                                                                                                                            |
+| `move`    | `move <slot> <move_id> [-> <target>] [{ ... }]` | 技の発動。ターゲットは原則必須（技の仕様上対象が自明な場合のみ省略可）。単行結果（`{ protected }`, `{ missed }`, `{ failed }`, `{ immune }`）または複数行ブロックで対象ダメージ・追加効果を内包。 |
+| `switch`  | `switch <slot> <species> <hp> [{ ... }]`        | 交代・繰り出し。入場時特性や天候・フィールド変化を `{ ... }` に内包。                                                                                                                             |
+| `ability` | `ability <slot> <ability_id>`                   | 特性の発動。例: `ability p1b intimidate`                                                                                                                                                          |
+| `item`    | `item <slot> <item_id>`                         | もちものの発動・消費。例: `item p1a occa-berry`                                                                                                                                                   |
+| `damage`  | `damage <slot> <before> -> <after> [<cause>]`   | 定数ダメージ・反動・スリップダメージ等。例: `damage p1b 110/202 -> 60/202 [recoil]`、`damage p2b 90% -> 84% [sandstorm]`                                                                          |
+| `heal`    | `heal <slot> <before> -> <after> [<cause>]`     | HP 回復。例: `heal p1b 84/202 -> 134/202 [sitrus-berry]`、`heal p1a 146/215 -> 159/215 [leftovers]`                                                                                               |
+| `boost`   | `boost <slot> <stat> <+N\|-N>`                  | 能力ランク変化（`atk`, `def`, `spa`, `spd`, `spe`, `accuracy`, `evasion`）。例: `boost p2b atk -1`                                                                                                |
+| `status`  | `status <slot> <+status\|-status>`              | 状態異常・状態変化の付与または解除。例: `status p1a +brn`、`status p2a +destiny-bond`                                                                                                             |
+| `cant`    | `cant <slot> <reason>`                          | 行動不能。例: `cant p2b flinch`、`cant p1a par`                                                                                                                                                   |
+| `perish`  | `perish <slot> <count> [{ faint <slot> }]`      | ほろびのうたの残りカウント（`3` / `2` / `1` / `0`）。`0` 到達時は `{ faint <slot> }` でひんしを内包。                                                                                             |
+| `faint`   | `faint <slot> [<cause>]`                        | 戦闘不能。みちづれ等の直接要因がある場合は `[destiny-bond]` を付与。                                                                                                                              |
+| `weather` | `weather <Weather>`                             | 天候変化（`Rain`, `HarshSunlight`, `Sandstorm`, `Snow`, `None`）。                                                                                                                                |
+| `terrain` | `terrain <Terrain>`                             | フィールド変化（`Electric`, `Grassy`, `Misty`, `Psychic`, `None`）。                                                                                                                              |
+| `field`   | `field <condition> <on\|off>`                   | 全体場の変化（`trick-room`, `gravity`, `wonder-room`, `magic-room` 等）。                                                                                                                         |
+| `side`    | `side <p1\|p2> <condition> <on\|off>`           | サイド条件の変化（`tailwind`, `reflect`, `light-screen`, `aurora-veil`, `wide-guard` 等）。                                                                                                       |
 
-### 6.2 `move` ブロック内の対象行とリアクション
+### 6.2 `move` のターゲット指定・対象行とリアクション
 
-`move` ブロック内では、各対象への HP 変化を `<slot>: <before> -> <after>` で簡潔に記述します。被弾時にオボンのみや特性が発動した場合は、さらに入れ子の `{ ... }` ブロックにまとめます。
+- **ターゲット必須の原則**: 対象を取る技ではターゲットの明示が原則必須です。省略できるのは技だけで対象が自明な場合（自分対象・場対象・範囲技）のみです。
+- **表記ルール**: 複数行ブロック内で `<slot>: <before> -> <after>` として対象が明示される場合は `move` 行の `-> <target>` を省略できます。`{ protected }` / `{ missed }` / `{ immune }` のように対象行を持たない単体技では `move <slot> <move_id> -> <target> { ... }` として対象を明記します。
+- `move` ブロック内では、各対象への HP 変化を `<slot>: <before> -> <after>` で簡潔に記述します。被弾時にオボンのみや特性が発動した場合は、さらに入れ子の `{ ... }` ブロックにまとめます。
 
 ```pbn
   move p2a eruption {

@@ -14,6 +14,8 @@ import {
   type BattleLogPatternSet,
   type FieldEffect,
 } from "./battleLogPatterns";
+import { championsPokemonList } from "@/data/champions-pokemon";
+import { itemById } from "@/data/items";
 import { moveByIdentifier } from "@/data/moves";
 import * as E from "fp-ts/lib/Either";
 import {
@@ -33,6 +35,43 @@ import {
   validateResidualDamage,
   type BattleState,
 } from "./videoKifu/battleDomainContract";
+
+const VALID_SPECIES_SLUGS = new Set<string>(championsPokemonList.map((p) => p.identifier));
+const POKEMON_BY_ID = new Map(championsPokemonList.map((p) => [p.id, p]));
+const SPECIES_ID_BY_SLUG = new Map<string, number>();
+for (const p of championsPokemonList) {
+  if (p.species_id !== undefined) {
+    SPECIES_ID_BY_SLUG.set(p.identifier, p.species_id);
+  }
+}
+const MEGA_BY_STONE_SLUG = new Map<
+  string,
+  { readonly baseSlug: string; readonly megaSlug: string }
+>();
+const MEGA_SLUGS_BY_SPECIES_ID = new Map<number, string[]>();
+for (const p of championsPokemonList) {
+  if (p.mega) {
+    for (const m of p.mega) {
+      const megaMon = POKEMON_BY_ID.get(m.mega_id);
+      const stoneItem = itemById.get(m.stone_id);
+      if (megaMon) {
+        if (p.species_id !== undefined) {
+          const list = MEGA_SLUGS_BY_SPECIES_ID.get(p.species_id) ?? [];
+          if (!list.includes(megaMon.identifier)) {
+            list.push(megaMon.identifier);
+            MEGA_SLUGS_BY_SPECIES_ID.set(p.species_id, list);
+          }
+        }
+        if (stoneItem) {
+          MEGA_BY_STONE_SLUG.set(stoneItem.identifier, {
+            baseSlug: p.identifier,
+            megaSlug: megaMon.identifier,
+          });
+        }
+      }
+    }
+  }
+}
 
 export type SlotIdent = "p1a" | "p1b" | "p2a" | "p2b";
 
@@ -1299,7 +1338,6 @@ export class BattleLogParser {
           if (
             reactionTarget &&
             reactionTarget !== actor &&
-            targetMap.has(reactionTarget) &&
             (next.verb === "ability" || next.verb === "item" || next.verb === "heal")
           ) {
             const isEndOfTurnHeal =
@@ -1310,9 +1348,43 @@ export class BattleLogParser {
                 next.bracket === "ingrain");
             const isAttackerItem = next.verb === "item" && next.args[1] === "life-orb";
             if (!isEndOfTurnHeal && !isAttackerItem) {
-              targetMap.get(reactionTarget)!.reactions.push(next);
-              i++;
-              continue;
+              if (!targetMap.has(reactionTarget) && next.verb === "ability") {
+                // どくげしょう等、致死ダメージの HP 補完より先に被弾時特性が発火した場合でも、
+                // 次の move / switch までに同一スロットへの直接ダメージがあれば被弾リアクションとして統合する
+                let hasLaterTargetDamage = false;
+                for (let k = i + 1; k < events.length; k++) {
+                  const look = events[k]!;
+                  if (look.verb === "move" || look.verb === "switch") break;
+                  if (
+                    look.verb === "damage" &&
+                    look.args[0] === reactionTarget &&
+                    !(look.bracket && RESIDUAL_DAMAGE_BRACKETS.has(look.bracket))
+                  ) {
+                    hasLaterTargetDamage = true;
+                    break;
+                  }
+                }
+                if (hasLaterTargetDamage) {
+                  targetMap.set(reactionTarget, { boosts: [], reactions: [] });
+                  targetOrder.push(reactionTarget);
+                }
+              }
+              if (targetMap.has(reactionTarget)) {
+                targetMap.get(reactionTarget)!.reactions.push(next);
+                i++;
+                // 被弾特性の直後に続く付随場効果（例: toxic-debris -> side p1 +toxic-spikes）も同リアクションに統合
+                if (
+                  next.verb === "ability" &&
+                  i < events.length &&
+                  (events[i]!.verb === "side" ||
+                    events[i]!.verb === "weather" ||
+                    events[i]!.verb === "terrain")
+                ) {
+                  targetMap.get(reactionTarget)!.reactions.push(events[i]!);
+                  i++;
+                }
+                continue;
+              }
             }
           }
 
@@ -1545,8 +1617,25 @@ export class BattleLogParser {
           lines.push(`  ${formatEvent(ev)}`);
         } else {
           let baseStr = formatEvent({ ...ev, comment: undefined });
-          if (moveId === "u-turn" && targetOrder.length === 1 && !ev.args[2]) {
-            baseStr = `move ${actor} u-turn ${targetOrder[0]!}`;
+          const moveMetaForHeader = moveId ? moveByIdentifier.get(moveId) : undefined;
+          const isSelfEvidentRange =
+            !moveMetaForHeader ||
+            moveMetaForHeader.range === "self" ||
+            moveMetaForHeader.range === "user's-side" ||
+            moveMetaForHeader.range === "opponent's-side" ||
+            moveMetaForHeader.range === "entire-field" ||
+            moveMetaForHeader.range === "all-allies" ||
+            moveMetaForHeader.range === "all-opponents" ||
+            moveMetaForHeader.range === "all-pokemon";
+          if (
+            moveId &&
+            !isSpread &&
+            !isSelfEvidentRange &&
+            targetOrder.length === 1 &&
+            !ev.args.includes("->") &&
+            !ev.args[2]
+          ) {
+            baseStr = `move ${actor} ${moveId} -> ${targetOrder[0]!}`;
           }
           lines.push(`  ${baseStr} {`);
           if (isWideGuard) {
@@ -1701,77 +1790,7 @@ export class BattleLogParser {
   private renderChoice(turn: TurnRecord, slot: "p1a" | "p1b"): string {
     const action = turn.actions[slotIndex(slot)];
     if (!action) return turn.activeAtStart[slot] ? "?" : "pass";
-    let choice = action.choice;
-    if (
-      choice !== "?" &&
-      choice !== "pass" &&
-      !choice.startsWith("switch ") &&
-      !choice.includes(" ") &&
-      !PROTECT_MOVE.test(choice)
-    ) {
-      const moveMeta = moveByIdentifier.get(choice);
-      if (!isMultiTargetMove(choice) && moveMeta?.range !== "self") {
-        const moveIdx = turn.events.findIndex(
-          (e) => e.verb === "move" && e.args[0] === slot && e.args[1] === choice,
-        );
-        if (moveIdx >= 0) {
-          const moveEv = turn.events[moveIdx]!;
-          let targetSlot: string | undefined;
-          const arrowIdx = moveEv.args.indexOf("->");
-          if (arrowIdx >= 0 && moveEv.args[arrowIdx + 1]) {
-            targetSlot = moveEv.args[arrowIdx + 1];
-          } else if (moveEv.args[2] && /^p[12][ab]$/.test(moveEv.args[2])) {
-            targetSlot = moveEv.args[2];
-          } else if (moveEv.protectedSlots && moveEv.protectedSlots.length === 1) {
-            targetSlot = moveEv.protectedSlots[0];
-          } else {
-            for (let k = moveIdx + 1; k < turn.events.length; k++) {
-              const ev = turn.events[k]!;
-              if (ev.verb === "move" || ev.verb === "switch") break;
-              if (
-                (ev.verb === "damage" || ev.verb === "boost") &&
-                ev.args[0]?.startsWith("p2") &&
-                !ev.bracket
-              ) {
-                targetSlot = ev.args[0];
-                break;
-              }
-            }
-          }
-          // ダブルバトルにおける「倒された相手への単体攻撃のリダイレクト（流れ）」の判定
-          // ターン開始時に相手2体が生存しており、味方の先行攻撃によって相手の片方（otherOppSlot）が倒された場合、
-          // 後攻の単体攻撃が targetSlot に当たったのは、元々 otherOppSlot を狙っていた技がリダイレクトされた可能性がある
-          if (targetSlot && /^p[12][ab]$/.test(targetSlot)) {
-            const oppSide = targetSlot.slice(0, 2);
-            const otherOppSlot = `${oppSide}${targetSlot.endsWith("a") ? "b" : "a"}` as SlotIdent;
-            const bothAliveAtStart =
-              turn.stateSnapshot[targetSlot as SlotIdent]?.fainted === false &&
-              turn.stateSnapshot[otherOppSlot]?.fainted === false;
-
-            if (bothAliveAtStart) {
-              const otherFaintedBefore = turn.events
-                .slice(0, moveIdx)
-                .some((e) => e.verb === "faint" && e.args[0] === otherOppSlot);
-              if (otherFaintedBefore) {
-                const targetState = turn.stateSnapshot[targetSlot as SlotIdent];
-                const otherState = turn.stateSnapshot[otherOppSlot];
-                const targetIsIncapacitated =
-                  targetState?.status === "slp" || targetState?.status === "frz";
-                const isDoubleTarget =
-                  targetIsIncapacitated || Boolean(otherState?.slug?.includes("-mega"));
-                if (isDoubleTarget) {
-                  targetSlot = otherOppSlot;
-                }
-              }
-            }
-          }
-          if (targetSlot) {
-            choice = `${choice} ${targetSlot}`;
-          }
-        }
-      }
-    }
-    return turn.mega[slot] ? `${choice} +mega` : choice;
+    return turn.mega[slot] ? `${action.choice} +mega` : action.choice;
   }
 
   // ---------------------------------------------------------------------------
@@ -2773,12 +2792,26 @@ export class BattleLogParser {
     const stone =
       this.megaStone[slot] ??
       (slot === "p1a" || slot === "p1b" ? this.options.p1ItemSlug(mon.teamIdx) : null);
-    if (stone?.endsWith("-y")) {
-      megaSlug = `${baseSlug}-mega-y`;
-    } else if (stone?.endsWith("-x")) {
-      megaSlug = `${baseSlug}-mega-x`;
-    } else if (stone?.endsWith("-z")) {
-      megaSlug = `${baseSlug}-mega-z`;
+    const resolvedByStone = stone ? MEGA_BY_STONE_SLUG.get(stone) : undefined;
+    if (resolvedByStone) {
+      megaSlug = resolvedByStone.megaSlug;
+    } else {
+      const suffix = stone?.endsWith("-y")
+        ? "-mega-y"
+        : stone?.endsWith("-x")
+          ? "-mega-x"
+          : stone?.endsWith("-z")
+            ? "-mega-z"
+            : "-mega";
+      megaSlug = `${baseSlug}${suffix}`;
+      if (!VALID_SPECIES_SLUGS.has(megaSlug)) {
+        const speciesId = SPECIES_ID_BY_SLUG.get(baseSlug);
+        const candidates =
+          speciesId !== undefined ? MEGA_SLUGS_BY_SPECIES_ID.get(speciesId) : undefined;
+        if (candidates && candidates.length > 0) {
+          megaSlug = candidates.find((c) => c.endsWith(suffix)) ?? candidates[0]!;
+        }
+      }
     }
 
     const ev = this.emit("mega", [slot, megaSlug], t, 0.98, { review: false, unique: true });
@@ -3236,17 +3269,7 @@ export class BattleLogParser {
       if (!lastMove.comment) {
         lastMove.comment = outcome;
       }
-      if (
-        outcome === "failed" &&
-        lastMove.args[1] === "sucker-punch" &&
-        lastMove.args.length === 2
-      ) {
-        const switchedOpp = events.find((e) => e.verb === "switch" && e.args[0]?.startsWith("p2"))
-          ?.args[0];
-        if (switchedOpp) {
-          lastMove.args.push(switchedOpp);
-        }
-      } else if (outcome === "missed" || outcome === "immune") {
+      if (outcome === "missed" || outcome === "immune") {
         const headKey = key.slice(0, Math.max(0, matchEnd - matchedPhrase.length));
         const slot = this.resolveSlots(headKey)[0] ?? this.resolveSlots(key)[0];
         const moveActor = lastMove.args[0];
@@ -3277,7 +3300,11 @@ export class BattleLogParser {
     for (const p of this.patternSets) {
       for (const def of p.sidePhrases) {
         const found = approxFind(key, def.phrase);
-        if (found.score >= PHRASE_THRESHOLD && found.score > bestScore) {
+        if (
+          found.score >= PHRASE_THRESHOLD &&
+          (found.score > bestScore ||
+            (found.score === bestScore && (!matched || def.phrase.length > matched.phrase.length)))
+        ) {
           bestScore = found.score;
           matched = def;
         }
@@ -3901,32 +3928,30 @@ export class BattleLogParser {
       if (E.isRight(faintRes)) {
         this.contractState = faintRes.right;
       }
-      this.fainted[slot] = true;
       const mon = this.slots[slot];
-      if (mon) {
-        if (slot.startsWith("p1")) {
-          this.faintedOwnTeamIndices.add(mon.teamIdx);
-        } else {
-          this.faintedOppSlugs.add(mon.slug);
-        }
-      }
-      this.volatileStatus[slot] = {};
-      this.statStages[slot] = {};
-
       const zeroHp = this.formatHp(slot, "0%") ?? "0%";
       const prevHp = this.currentHp[slot];
       const isZero = (s: string | null) => s === "0%" || (s !== null && s.startsWith("0/"));
 
-      if (this.pendingPerishFaint.has(slot)) {
-        this.pendingPerishFaint.delete(slot);
-        this.currentHp[slot] = zeroHp;
+      const finalizeFaintState = () => {
+        this.fainted[slot] = true;
         if (mon) {
           if (slot.startsWith("p1")) {
+            this.faintedOwnTeamIndices.add(mon.teamIdx);
             this.lastKnownOwnHp[mon.teamIdx] = zeroHp;
           } else {
+            this.faintedOppSlugs.add(mon.slug);
             this.lastKnownOppHp[mon.slug] = zeroHp;
           }
         }
+        this.volatileStatus[slot] = {};
+        this.statStages[slot] = {};
+        this.currentHp[slot] = zeroHp;
+      };
+
+      if (this.pendingPerishFaint.has(slot)) {
+        this.pendingPerishFaint.delete(slot);
+        finalizeFaintState();
         this.emit("faint", [slot], t, 0.98, { review: false });
         continue;
       }
@@ -3948,14 +3973,7 @@ export class BattleLogParser {
             break;
           }
         }
-        this.currentHp[slot] = zeroHp;
-        if (mon) {
-          if (slot.startsWith("p1")) {
-            this.lastKnownOwnHp[mon.teamIdx] = zeroHp;
-          } else {
-            this.lastKnownOppHp[mon.slug] = zeroHp;
-          }
-        }
+        finalizeFaintState();
         this.emit("faint", [slot], t, 0.98, { review: false, bracket: "destiny-bond" });
         continue;
       }
@@ -3975,17 +3993,11 @@ export class BattleLogParser {
           const beforeTok = existingMoveDmg.args[1]?.split("->")[0]?.trim() || "100%";
           existingMoveDmg.args[1] = `${beforeTok} -> ${zeroHp}`;
         } else {
+          // NOTE: this.fainted[slot] = true を立てる前に呼ばないと feedDamage のガードで握り潰される
           this.feedDamage(slot, prevHp, "0%", prevHp, t);
         }
       }
-      this.currentHp[slot] = zeroHp;
-      if (mon) {
-        if (slot.startsWith("p1")) {
-          this.lastKnownOwnHp[mon.teamIdx] = zeroHp;
-        } else {
-          this.lastKnownOppHp[mon.slug] = zeroHp;
-        }
-      }
+      finalizeFaintState();
       this.emit("faint", [slot], t, 0.98, { review: false });
     }
     return true;

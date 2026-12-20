@@ -38,6 +38,7 @@ export interface ChampionsRoiLayout {
   readonly p2AbilityBanner: NormalizedRect;
   readonly weatherFieldBadge: NormalizedRect;
   readonly moveMenuSlots: readonly [NormalizedRect, NormalizedRect, NormalizedRect, NormalizedRect];
+  readonly targetSelectionPanelP1a: NormalizedRect;
   readonly targetSelectionPanel: NormalizedRect;
   readonly communicatingBox: NormalizedRect;
   readonly commandTimerBox: NormalizedRect;

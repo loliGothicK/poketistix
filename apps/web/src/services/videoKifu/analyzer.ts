@@ -4,7 +4,7 @@ import { REGULATIONS } from "@poketistix/data";
 import { PBN_VERSION } from "@/store/kifu/kifu";
 import { abilityById } from "@/data/abilities";
 import { itemById } from "@/data/items";
-import { moveById } from "@/data/moves";
+import { moveById, moveByIdentifier } from "@/data/moves";
 import { BattleLogParser } from "@/services/battleLogParser";
 import {
   DEFAULT_LOG_PATTERN_SETS,
@@ -329,7 +329,6 @@ export class VideoKifuAnalyzer {
 
     let prevMessageHash = 0;
     let prevAbilityHash = 0;
-    let prevTargetHash = 0;
     let prevResultRatingHash = 0;
     let sampledFrames = 0;
     let matchResult: "WIN" | "LOST" | "UNKNOWN" = "UNKNOWN";
@@ -342,6 +341,11 @@ export class VideoKifuAnalyzer {
       p1a: null,
       p1b: null,
     };
+    const turnTargetLockedSlots = new Set<"p1a" | "p1b">();
+    let prevFrameSec: number | null = null;
+    let prevMoveSelectSlot: "p1a" | "p1b" | null = null;
+    let prevMoveSelectSlug: string | null = null;
+    let pendingTargetSearchFrames = 0;
 
     const scheduleWithinRange = (times: readonly number[]) => {
       const bounded = times.filter((t) => t <= endSec);
@@ -407,7 +411,7 @@ export class VideoKifuAnalyzer {
 
       // 0. チームプレビュー画面の走査（対戦相手6体のスプライト＋タイプ自動同定 & P1選出番号1..4の検出）
       if (!logParser.hasLead && frame.phase === "TeamPreview") {
-        // Selecting レイアウト（x=1700, y=200）か Preparing レイアウト（x=1470, y=219）かを判定
+        // Selecting レイアウト（x=1595/1700, y=200）か Preparing レイアウト（x=1365/1470, y=219）かを判定
         const checkCardBody = (x1080: number, y1080: number): boolean => {
           const px = Math.min(captured.width - 1, Math.floor((x1080 / 1920) * captured.width));
           const py = Math.min(captured.height - 1, Math.floor((y1080 / 1080) * captured.height));
@@ -415,9 +419,15 @@ export class VideoKifuAnalyzer {
           const r = captured.rgba[idx] ?? 0;
           const g = captured.rgba[idx + 1] ?? 0;
           const b = captured.rgba[idx + 2] ?? 0;
-          return r >= 20 && r <= 75 && g >= 28 && g <= 85 && b >= 32 && b <= 95;
+          return (
+            (r >= 65 && g <= 40 && b >= 25 && r > g + 40) ||
+            (r >= 20 && r <= 75 && g >= 28 && g <= 85 && b >= 32 && b <= 95)
+          );
         };
-        const isPreparingLayout = !checkCardBody(1700, 200) && checkCardBody(1470, 219);
+        const isPreparingLayout =
+          !checkCardBody(1595, 200) &&
+          !checkCardBody(1700, 200) &&
+          (checkCardBody(1365, 219) || checkCardBody(1470, 219));
         const yBase = isPreparingLayout ? 173 : 154;
         const p2SpriteX = isPreparingLayout ? 1388 : 1618;
         const p2Badge1X = isPreparingLayout ? 1518 : 1748;
@@ -696,11 +706,14 @@ export class VideoKifuAnalyzer {
         logParser.beginTurn(timestampMs);
         prevAbilityHash = 0;
         prevMessageHash = 0;
-        prevTargetHash = 0;
         turnSlotMoveIndices.p1a.clear();
         turnSlotMoveIndices.p1b.clear();
         turnSlotLastMoveIdx.p1a = null;
         turnSlotLastMoveIdx.p1b = null;
+        turnTargetLockedSlots.clear();
+        prevMoveSelectSlot = null;
+        prevMoveSelectSlug = null;
+        pendingTargetSearchFrames = 0;
       }
 
       // 1.5. コマンド選択・ターゲット選択UIの読み取り
@@ -712,6 +725,166 @@ export class VideoKifuAnalyzer {
         frame.activeP1Slot === 0 ? "p1a" : frame.activeP1Slot === 1 ? "p1b" : null;
       if (currentActiveSlot !== null) {
         lastActiveP1Slot = currentActiveSlot;
+      }
+
+      const tryReadTargetSelection = async (
+        selectedTargetSlot: "p2a" | "p2b" | "p1a" | "p1b" | null | undefined,
+        activeSlotHint: "p1a" | "p1b" | null,
+        fallbackSlot?: "p1a" | "p1b" | null,
+        fallbackMoveSlug?: string | null,
+      ): Promise<boolean> => {
+        const panelChecks: readonly {
+          readonly rect: NormalizedRect;
+          readonly slotPriority: readonly ("p1a" | "p1b")[];
+        }[] =
+          activeSlotHint === "p1b"
+            ? [
+                {
+                  rect: DEFAULT_CHAMPIONS_ROI_LAYOUT.targetSelectionPanel,
+                  slotPriority: ["p1b", "p1a"],
+                },
+                {
+                  rect: DEFAULT_CHAMPIONS_ROI_LAYOUT.targetSelectionPanelP1a,
+                  slotPriority: ["p1a"],
+                },
+              ]
+            : [
+                {
+                  rect: DEFAULT_CHAMPIONS_ROI_LAYOUT.targetSelectionPanelP1a,
+                  slotPriority: ["p1a"],
+                },
+                {
+                  rect: DEFAULT_CHAMPIONS_ROI_LAYOUT.targetSelectionPanel,
+                  slotPriority: ["p1b", "p1a"],
+                },
+              ];
+
+        for (const { rect, slotPriority } of panelChecks) {
+          const panelText = await frameSource.recognizeRoiText(rect, "message");
+          if (!panelText) continue;
+          const key = normalizeOcrToken(panelText);
+
+          for (const slot of slotPriority) {
+            const teamIdx = logParser.getActiveSlotTeamIdx(slot);
+            if (teamIdx === null) continue;
+            const member = myTeam[teamIdx];
+            if (!member) continue;
+
+            let bestMove: (typeof moveById extends Map<number, infer M> ? M : never) | null = null;
+            let bestScore = 0;
+            let secondBestScore = 0;
+
+            for (const moveId of member.moves) {
+              if (moveId === null) continue;
+              const move = moveById.get(moveId);
+              if (!move) continue;
+              const candidateTokens = [
+                normalizeOcrToken(move.identifier),
+                ...dictionaries.moves
+                  .filter((e) => e.slug === move.identifier)
+                  .map((e) => normalizeOcrToken(e.alias)),
+              ].filter((t) => t.length >= 2);
+
+              let moveBest = 0;
+              for (const moveToken of candidateTokens) {
+                const minLen = /^[a-z0-9]+$/.test(moveToken) ? 4 : 2;
+                if (moveToken.length < minLen) continue;
+                let s = key.includes(moveToken) ? 1 : approxFind(key, moveToken).score;
+                // MOVE TIME カウントダウン表示が技名バッジ左端に重なって先頭数文字が欠損した場合でも、
+                // 同一ポケモンの4技候補に対する末尾部分一致で一意に照合する
+                if (s < 0.75 && key.length >= 6 && moveToken.length > key.length) {
+                  const suffixScore = approxFind(key, moveToken.slice(-key.length)).score;
+                  if (suffixScore > s) s = suffixScore;
+                }
+                if (s > moveBest) moveBest = s;
+              }
+
+              if (moveBest > bestScore) {
+                secondBestScore = bestScore;
+                bestScore = moveBest;
+                bestMove = move;
+              } else if (moveBest > secondBestScore) {
+                secondBestScore = moveBest;
+              }
+            }
+
+            if (
+              bestMove &&
+              (bestScore >= 0.75 || (bestScore >= 0.7 && bestScore - secondBestScore >= 0.15))
+            ) {
+              const supportsTarget =
+                bestMove.range === "single-target" ||
+                bestMove.range === "single-ally" ||
+                bestMove.range === "varies";
+              const declaredChoice =
+                selectedTargetSlot && supportsTarget
+                  ? `${bestMove.identifier} ${selectedTargetSlot}`
+                  : bestMove.identifier;
+              logParser.setDeclaredMove(slot, declaredChoice, true);
+              if (selectedTargetSlot && supportsTarget) {
+                turnTargetLockedSlots.add(slot);
+              }
+              return true;
+            }
+          }
+        }
+        if (selectedTargetSlot && fallbackSlot && fallbackMoveSlug) {
+          const fallbackMeta = moveByIdentifier.get(fallbackMoveSlug);
+          const fallbackSupportsTarget =
+            fallbackMeta &&
+            (fallbackMeta.range === "single-target" ||
+              fallbackMeta.range === "single-ally" ||
+              fallbackMeta.range === "varies");
+          if (fallbackSupportsTarget) {
+            logParser.setDeclaredMove(
+              fallbackSlot,
+              `${fallbackMoveSlug} ${selectedTargetSlot}`,
+              true,
+            );
+            turnTargetLockedSlots.add(fallbackSlot);
+            return true;
+          }
+        }
+        return false;
+      };
+
+      if (
+        logParser.hasLead &&
+        !logParser.currentTurnHasMove() &&
+        prevMoveSelectSlot !== null &&
+        pendingTargetSearchFrames > 0 &&
+        !turnTargetLockedSlots.has(prevMoveSelectSlot) &&
+        frame.selectedMoveIndex === null &&
+        !frame.selectedTargetSlot &&
+        prevFrameSec !== null &&
+        tSec - prevFrameSec > 0.25
+      ) {
+        // 1秒サンプリングの間隙（0.3〜0.5秒）で通過したターゲット選択UIを 0.2 秒刻みで再サンプリングして回収する
+        const subStep = 0.2;
+        let didSubSeek = false;
+        for (let subT = prevFrameSec + subStep; subT < tSec - 0.05; subT += subStep) {
+          didSubSeek = true;
+          await frameSource.seek(subT);
+          const subCap = await frameSource.captureFrame();
+          const subFrame = analyzeVideoFrameRgba(
+            subCap.rgba,
+            subCap.width,
+            subCap.height,
+            subCap.timestampMs,
+          );
+          if (subFrame.selectedTargetSlot) {
+            const locked = await tryReadTargetSelection(
+              subFrame.selectedTargetSlot,
+              prevMoveSelectSlot,
+              prevMoveSelectSlot,
+              prevMoveSelectSlug,
+            );
+            if (locked) break;
+          }
+        }
+        if (didSubSeek) {
+          await frameSource.seek(tSec);
+        }
       }
 
       if (
@@ -730,66 +903,36 @@ export class VideoKifuAnalyzer {
             // 技カーソルが1つの技から動いていない（デフォルト1番目技の即押し等）、または最後の技選択フレームを暫定登録
             // （実際に別の技や交代が実行された場合は onMoveUsed / placeOwn で上書きされ、ターゲット選択パネルが見えた場合は下で確定上書きされる）
             logParser.setDeclaredMove(currentActiveSlot, move.identifier);
+            prevMoveSelectSlot = currentActiveSlot;
+            prevMoveSelectSlug = move.identifier;
+            pendingTargetSearchFrames = 2;
           }
+        }
+      } else if (frame.selectedMoveIndex === null) {
+        if (pendingTargetSearchFrames > 0) {
+          pendingTargetSearchFrames -= 1;
+        }
+        if (pendingTargetSearchFrames <= 0) {
+          prevMoveSelectSlot = null;
+          prevMoveSelectSlug = null;
         }
       }
 
       if (
         logParser.hasLead &&
         !logParser.currentTurnHasMove() &&
-        frame.targetSelectionRoiHash &&
-        frame.targetSelectionRoiHash !== prevTargetHash
+        Boolean(frame.selectedTargetSlot)
       ) {
-        prevTargetHash = frame.targetSelectionRoiHash;
-        const panelText = await frameSource.recognizeRoiText(
-          DEFAULT_CHAMPIONS_ROI_LAYOUT.targetSelectionPanel,
-          "message",
+        const activeSlot = currentActiveSlot ?? lastActiveP1Slot;
+        await tryReadTargetSelection(
+          frame.selectedTargetSlot,
+          activeSlot,
+          activeSlot,
+          activeSlot ? prevMoveSelectSlug : null,
         );
-        if (panelText) {
-          const key = normalizeOcrToken(panelText);
-          const activeSlot = currentActiveSlot ?? lastActiveP1Slot;
-          const slotsToCheck =
-            activeSlot === "p1b" ? (["p1b", "p1a"] as const) : (["p1a", "p1b"] as const);
-
-          let matched = false;
-          for (const slot of slotsToCheck) {
-            const teamIdx = logParser.getActiveSlotTeamIdx(slot);
-            if (teamIdx === null) continue;
-            const member = myTeam[teamIdx];
-            if (!member) continue;
-
-            for (const moveId of member.moves) {
-              if (moveId === null) continue;
-              const move = moveById.get(moveId);
-              if (!move) continue;
-              const candidateTokens = [
-                normalizeOcrToken(move.identifier),
-                ...dictionaries.moves
-                  .filter((e) => e.slug === move.identifier)
-                  .map((e) => normalizeOcrToken(e.alias)),
-              ].filter((t) => t.length >= 2);
-              const hit = candidateTokens.some((moveToken) => {
-                const minLen = /^[a-z0-9]+$/.test(moveToken) ? 4 : 2;
-                return (
-                  moveToken.length >= minLen &&
-                  (key.includes(moveToken) || approxFind(key, moveToken).score >= 0.75)
-                );
-              });
-              if (hit) {
-                const declaredChoice =
-                  frame.selectedTargetSlot &&
-                  (move.range === "single-target" || move.range === "single-ally")
-                    ? `${move.identifier} ${frame.selectedTargetSlot}`
-                    : move.identifier;
-                logParser.setDeclaredMove(slot, declaredChoice, true);
-                matched = true;
-                break;
-              }
-            }
-            if (matched) break;
-          }
-        }
       }
+
+      prevFrameSec = tSec;
 
       // 2. HP バー＆数値の追跡（バナー・メッセージ処理の前に現フレームのHUD確定値を反映する）
       if (logParser.hasLead) {

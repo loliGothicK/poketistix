@@ -3,9 +3,14 @@ import { isLeft, isRight } from "fp-ts/lib/Either";
 import { BattleLogParser, type LogEvent, type TurnRecord } from "@/services/battleLogParser";
 import { ENGLISH_LOG_PATTERNS, JAPANESE_LOG_PATTERNS } from "@/services/battleLogPatterns";
 import { normalizeOcrToken } from "@/services/ocrText";
-import { detectResultScreenOutcome } from "./frameSampling";
+import { analyzeVideoFrameRgba, detectResultScreenOutcome } from "./frameSampling";
 import { analysisSummaryToBattleRecordDraft, parsePbnToAnalysisSummary } from "./kifuSummary";
-import { sanitizeAndValidateBattleLog, validateNoSelfAttack } from "./pbnSanitizer";
+import {
+  sanitizeAndValidateBattleLog,
+  validateCommandTargets,
+  validateMoveTargets,
+  validateNoSelfAttack,
+} from "./pbnSanitizer";
 
 function makeSlot(slug: string, teamIdx: number | null) {
   return {
@@ -633,5 +638,284 @@ describe("BattleLogParser weather/terrain countdown on faint replacement", () =>
     // Status cure (-slp) is NOT absorbed into move p1a protect
     expect(rendered).toContain("  move p1a protect\n  status p2a -slp");
     expect(rendered).toContain("  perish p2a 3");
+  });
+
+  it("detects TeamPreview from P2 card left magenta strip even when x=1700 is occluded by large sprites", () => {
+    const W = 960;
+    const H = 540;
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    const fill = (
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+      r: number,
+      g: number,
+      b: number,
+    ) => {
+      const px0 = Math.floor((x0 / 1920) * W);
+      const px1 = Math.floor((x1 / 1920) * W);
+      const py0 = Math.floor((y0 / 1080) * H);
+      const py1 = Math.floor((y1 / 1080) * H);
+      for (let y = py0; y < py1; y++) {
+        for (let x = px0; x < px1; x++) {
+          const i = (y * W + x) * 4;
+          rgba[i] = r;
+          rgba[i + 1] = g;
+          rgba[i + 2] = b;
+          rgba[i + 3] = 255;
+        }
+      }
+    };
+    for (let i = 0; i < 6; i++) {
+      const yc = 200 + i * 126;
+      // P1 blue card header
+      fill(160, yc - 15, 260, yc + 15, 121, 97, 239);
+      // P2 magenta background on the left strip (x=1575..1615)
+      fill(1575, yc - 15, 1615, yc + 15, 108, 0, 50);
+      // Sprite occluding x=1700 (white/blue pixels like Alolan Ninetales or Glimmora)
+      fill(1660, yc - 15, 1740, yc + 15, 226, 249, 255);
+    }
+
+    const analysis = analyzeVideoFrameRgba(rgba, W, H, 15_000);
+    expect(analysis.phase).toBe("TeamPreview");
+  });
+
+  it("parses English Toxic Spikes as toxic-spikes (not spikes) and resolves mega species from mega stone", () => {
+    const parser = new BattleLogParser({
+      myTeam: [
+        { identifier: "armarouge", slug: "armarouge" },
+        { identifier: "gardevoir", slug: "gardevoir" },
+        { identifier: "sneasler", slug: "sneasler" },
+      ],
+      dictionaries: {
+        species: [
+          { slug: "armarouge", alias: "Armarouge" },
+          { slug: "gardevoir", alias: "Gardevoir" },
+          { slug: "sneasler", alias: "Sneasler" },
+          { slug: "glimmora", alias: "Glimmora" },
+          { slug: "raichu", alias: "Raichu" },
+          { slug: "alolan-raichu", alias: "Raichu" },
+        ],
+        moves: [{ slug: "protect", alias: "Protect" }],
+        abilities: [{ slug: "toxic-debris", alias: "Toxic Debris" }],
+        items: [{ slug: "raichunite-x", alias: "Raichunite X" }],
+      },
+      p2Roster: ["glimmora", "alolan-raichu"],
+      p1MaxHp: () => 179,
+      p1ItemSlug: (idx) => (idx === 1 ? "gardevoirite" : null),
+      patternSets: [ENGLISH_LOG_PATTERNS],
+    });
+
+    parser.feedMessage("Vitto sent out Glimmora and Raichu!", 10_000);
+    parser.feedMessage("Go! Armarouge! Gardevoir!", 12_000);
+
+    parser.beginTurn(20_000);
+    parser.feedMessage(
+      "The opposing Raichu's Raichunite X is reacting to Vitto's Key Stone!",
+      21_000,
+    );
+    parser.feedMessage("The opposing Raichu has Mega Evolved into Mega Raichu X!", 22_000);
+    parser.feedMessage("Toxic Spikes were scattered on the ground all around your side!", 25_000);
+    parser.feedMessage("Armarouge, come back!", 28_000);
+    parser.feedMessage("Go! Sneasler!", 29_000);
+    parser.feedMessage("The toxic spikes disappeared from the ground around your side!", 30_000);
+
+    const rendered = parser.render().join("\n");
+    expect(rendered).toContain("mega p2a raichu-mega-x");
+    expect(rendered).not.toContain("alolan-raichu-mega-x");
+    expect(rendered).toContain("side p1 +toxic-spikes");
+    expect(rendered).toContain("side p1 -toxic-spikes");
+    expect(rendered).not.toContain("side p1 +spikes");
+    expect(rendered).not.toContain("side p1 -spikes");
+  });
+
+  it("synthesizes lethal damage before fainting, groups toxic-debris under move, extends recoil faint, and passes validateMoveTargets", () => {
+    const parser = new BattleLogParser({
+      myTeam: [
+        { identifier: "indeedee-female", slug: "indeedee-female" },
+        { identifier: "gardevoir", slug: "gardevoir" },
+        { identifier: "sneasler", slug: "sneasler" },
+      ],
+      dictionaries: {
+        species: [
+          { slug: "indeedee-female", alias: "Indeedee" },
+          { slug: "gardevoir", alias: "Gardevoir" },
+          { slug: "sneasler", alias: "Sneasler" },
+          { slug: "glimmora", alias: "Glimmora" },
+          { slug: "raichu", alias: "Raichu" },
+          { slug: "regice", alias: "Regice" },
+        ],
+        moves: [
+          { slug: "shadow-sneak", alias: "Shadow Sneak" },
+          { slug: "volt-tackle", alias: "Volt Tackle" },
+          { slug: "close-combat", alias: "Close Combat" },
+          { slug: "protect", alias: "Protect" },
+        ],
+        abilities: [{ slug: "toxic-debris", alias: "Toxic Debris" }],
+        items: [],
+      },
+      p2Roster: ["glimmora", "raichu", "regice"],
+      p1MaxHp: (idx) => (idx === 0 ? 177 : idx === 1 ? 175 : 179),
+      p1ItemSlug: () => null,
+      patternSets: [ENGLISH_LOG_PATTERNS],
+    });
+
+    parser.feedMessage("Vitto sent out Glimmora and Raichu!", 10_000);
+    parser.feedMessage("Go! Indeedee! Gardevoir!", 12_000);
+
+    // Turn 1: Gardevoir KOs Glimmora with Shadow Sneak (no prior feedDamage, toxic-debris triggers before faint)
+    // Declared target p2a (from command UI) must be preserved as-is even if the move lands on p2b (e.g., redirection)
+    parser.beginTurn(20_000);
+    parser.setDeclaredMove("p1b", "shadow-sneak p2a", true);
+    parser.feedMessage("Gardevoir used Shadow Sneak!", 21_000);
+    parser.feedBanner("The opposing Glimmora's Toxic Debris", "p2", 22_000);
+    parser.feedMessage("Toxic Spikes were scattered on the ground all around your side!", 23_000);
+    parser.feedMessage("The opposing Glimmora fainted!", 24_000);
+
+    // Raichu (p2a) OHKOs Gardevoir (p1b) with Volt Tackle (no prior feedDamage) and faints to recoil
+    parser.feedMessage("The opposing Raichu used Volt Tackle!", 26_000);
+    parser.feedMessage("Gardevoir fainted!", 27_000);
+    parser.feedMessage("The opposing Raichu was damaged by the recoil!", 28_000);
+    parser.feedDamage("p2a", "100%", "8%", "92%", 28_500);
+    parser.feedMessage("The opposing Raichu fainted!", 29_000);
+
+    // Switch-ins for Turn 2
+    parser.feedMessage("Vitto sent out Regice!", 31_000);
+    parser.feedMessage("Go! Sneasler!", 32_000);
+
+    // Turn 2: Sneasler OHKOs Regice with Close Combat (declared from command UI)
+    parser.beginTurn(40_000);
+    parser.setDeclaredMove("p1b", "close-combat p2a", true);
+    parser.feedMessage("Sneasler used Close Combat!", 41_000);
+    parser.feedMessage("The opposing Regice fainted!", 42_000);
+
+    const validated = sanitizeAndValidateBattleLog(parser.getTurns(), parser.getLeadEvents());
+    expect(isRight(validated)).toBe(true);
+
+    const rendered = parser.render(isRight(validated) ? validated.right : undefined).join("\n");
+    expect(rendered).toContain("@cmd p1a: ? | p1b: shadow-sneak p2a");
+    expect(rendered).toContain("move p1b shadow-sneak -> p2b {");
+    expect(rendered).toContain("p2b: 100% -> 0% {");
+    expect(rendered).toContain("ability p2b toxic-debris");
+    expect(rendered).toContain("side p1 +toxic-spikes");
+    expect(rendered).toContain("move p2a volt-tackle -> p1b {");
+    expect(rendered).toContain("p1b: 175/175 -> 0/175");
+    expect(rendered).toContain("damage p2a 100% -> 0% [recoil]");
+    expect(rendered).toContain("@cmd p1a: ? | p1b: close-combat p2a");
+    expect(rendered).toContain("move p1b close-combat -> p2a {");
+    expect(rendered).toContain("p2a: 100% -> 0%");
+  });
+
+  it("does NOT infer @cmd target from landing and fails sanitizeAndValidateBattleLog with [MissingCommandTarget]", () => {
+    const parser = new BattleLogParser({
+      myTeam: [
+        { identifier: "sneasler", slug: "sneasler" },
+        { identifier: "armarouge", slug: "armarouge" },
+      ],
+      dictionaries: {
+        species: [
+          { slug: "sneasler", alias: "Sneasler" },
+          { slug: "armarouge", alias: "Armarouge" },
+          { slug: "regice", alias: "Regice" },
+          { slug: "alolan-ninetales", alias: "Ninetales" },
+        ],
+        moves: [{ slug: "close-combat", alias: "Close Combat" }],
+        abilities: [],
+        items: [],
+      },
+      p2Roster: ["regice", "alolan-ninetales"],
+      p1MaxHp: () => 179,
+      p1ItemSlug: () => null,
+      patternSets: [ENGLISH_LOG_PATTERNS],
+    });
+
+    parser.feedMessage("Vitto sent out Regice and Ninetales!", 10_000);
+    parser.feedMessage("Go! Sneasler! Armarouge!", 12_000);
+    parser.beginTurn(20_000);
+    parser.feedMessage("Sneasler used Close Combat!", 21_000);
+    parser.feedMessage("The opposing Regice fainted!", 22_000);
+
+    const rendered = parser.render().join("\n");
+    expect(rendered).toContain("@cmd p1a: close-combat | p1b: ?");
+
+    const validated = sanitizeAndValidateBattleLog(parser.getTurns(), parser.getLeadEvents());
+    expect(isLeft(validated)).toBe(true);
+    if (isLeft(validated)) {
+      expect(validated.left.some((e) => e.message.includes("[MissingCommandTarget]"))).toBe(true);
+    }
+  });
+});
+
+describe("validateCommandTargets", () => {
+  it("fails with [MissingCommandTarget] when @cmd omits target for single-target or non-Psychic-Terrain expanding-force", () => {
+    const turn1 = makeTurn(1, []);
+    turn1.actions[0] = { choice: "switch indeedee-female" };
+    turn1.actions[1] = { choice: "expanding-force" };
+
+    const turn2 = makeTurn(2, []);
+    turn2.actions[0] = { choice: "trick-room" };
+    turn2.actions[1] = { choice: "shadow-sneak" };
+
+    const result = validateCommandTargets([turn1, turn2]);
+    expect(isLeft(result)).toBe(true);
+    if (isLeft(result)) {
+      expect(result.left).toHaveLength(2);
+      expect(result.left[0]?.message).toContain("[MissingCommandTarget]");
+      expect(result.left[0]?.message).toContain("expanding-force");
+      expect(result.left[1]?.message).toContain("[MissingCommandTarget]");
+      expect(result.left[1]?.message).toContain("shadow-sneak");
+    }
+  });
+
+  it("passes when target is present, when expanding-force is under Psychic Terrain, or for self-evident moves", () => {
+    const turn1: TurnRecord = {
+      ...makeTurn(1, []),
+      fieldEffects: ["Psychic 4/5"],
+    };
+    turn1.actions[0] = { choice: "protect" };
+    turn1.actions[1] = { choice: "expanding-force" };
+
+    const turn2 = makeTurn(2, []);
+    turn2.actions[0] = { choice: "close-combat p2a" };
+    turn2.actions[1] = { choice: "heat-wave" };
+
+    const result = validateCommandTargets([turn1, turn2]);
+    expect(isRight(result)).toBe(true);
+  });
+});
+
+describe("validateMoveTargets", () => {
+  it("fails with [MissingMoveTarget] when an attacking move has no recorded target or damage even if faint follows", () => {
+    const turn = makeTurn(2, [
+      makeEvent("move", ["p1b", "shadow-sneak"], 20_000),
+      makeEvent("ability", ["p2a", "toxic-debris"], 21_000),
+      makeEvent("side", ["p1", "+toxic-spikes"], 22_000),
+      makeEvent("faint", ["p2a"], 23_000),
+    ]);
+
+    const result = validateMoveTargets([turn]);
+    expect(isLeft(result)).toBe(true);
+    if (isLeft(result)) {
+      expect(result.left[0]?.message).toContain("[MissingMoveTarget]");
+      expect(result.left[0]?.message).toContain("shadow-sneak");
+    }
+
+    const fullResult = sanitizeAndValidateBattleLog([turn], []);
+    expect(isLeft(fullResult)).toBe(true);
+  });
+
+  it("passes for moves with target damage, explicit -> target, protectedSlots, failed outcome, or non-targeting ranges", () => {
+    const turn = makeTurn(1, [
+      makeEvent("move", ["p1a", "protect"], 10_000),
+      makeEvent("move", ["p1b", "trick-room"], 11_000),
+      makeEvent("move", ["p2a", "thunderbolt", "->", "p1a"], 12_000, {
+        protectedSlots: ["p1a"],
+      }),
+      makeEvent("move", ["p2b", "encore"], 13_000, { comment: "failed" }),
+    ]);
+
+    const result = validateMoveTargets([turn]);
+    expect(isRight(result)).toBe(true);
   });
 });

@@ -177,7 +177,9 @@ export function analyzeVideoFrameRgba(
     const [lr, lg, lb] = sampleRgba(rgba, width, height, 200 / 1920, ySample);
     const [ldr, ldg, ldb] = sampleRgba(rgba, width, height, 480 / 1920, ySample);
     const [lpr, lpg, lpb] = sampleRgba(rgba, width, height, 430 / 1920, yPrepSample);
+    const [rlr, rlg, rlb] = sampleRgba(rgba, width, height, 1595 / 1920, ySample);
     const [rr, rg, rb] = sampleRgba(rgba, width, height, 1700 / 1920, ySample);
+    const [rplr, rplg, rplb] = sampleRgba(rgba, width, height, 1365 / 1920, yPrepSample);
     const [rpr, rpg, rpb] = sampleRgba(rgba, width, height, 1470 / 1920, yPrepSample);
     if (
       isP1BlueHeader(lr, lg, lb) ||
@@ -203,9 +205,13 @@ export function analyzeVideoFrameRgba(
         previewSelectedP1Indices.push(i);
       }
     }
+    const isP2PreviewCardBg = (r: number, g: number, b: number): boolean =>
+      r >= 65 && g <= 40 && b >= 25 && r > g + 40;
     if (
-      (rr >= 65 && rg <= 40 && rb >= 25 && rr > rg + 40) ||
-      (rpr >= 65 && rpg <= 40 && rpb >= 25 && rpr > rpg + 40)
+      isP2PreviewCardBg(rlr, rlg, rlb) ||
+      isP2PreviewCardBg(rr, rg, rb) ||
+      isP2PreviewCardBg(rplr, rplg, rplb) ||
+      isP2PreviewCardBg(rpr, rpg, rpb)
     ) {
       previewP2Cards += 1;
     }

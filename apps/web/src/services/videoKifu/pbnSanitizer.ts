@@ -245,6 +245,168 @@ export function validateNoDuplicateActionPerTurn(
   return right(turns);
 }
 
+const NON_TARGET_MOVE_RANGES = new Set<string>([
+  "self",
+  "user's-side",
+  "entire-field",
+  "all-allies",
+  "opponent's-side",
+]);
+
+const EXPLICIT_MOVE_OUTCOME_COMMENTS = new Set<string>([
+  "failed",
+  "missed",
+  "immune",
+  "wide-guard",
+  "quick-guard",
+]);
+
+/**
+ * 4. 技のターゲット／結果の欠落検証
+ * 対象を取る技（単体技・範囲技等）について、ターゲット指定（-> slot / protectedSlots）、
+ * 明示的な不発・回避結果（failed / missed / immune / wide-guard / quick-guard）、
+ * または後続の対象イベント（非定数 damage / boost / heal 等）がいずれも記録されていない場合に失敗とする。
+ */
+export function validateMoveTargets(
+  turns: readonly TurnRecord[],
+): ValidateResult<readonly TurnRecord[]> {
+  const errors: MitamaError[] = [];
+
+  for (const turn of turns) {
+    for (let i = 0; i < turn.events.length; i++) {
+      const ev = turn.events[i]!;
+      if (ev.verb !== "move") continue;
+
+      const actor = ev.args[0] ?? "";
+      const moveSlug = ev.args[1] ?? "";
+      const moveMeta = moveByIdentifier.get(moveSlug);
+      if (!moveMeta) continue;
+      if (NON_TARGET_MOVE_RANGES.has(moveMeta.range)) continue;
+      if (moveMeta.range === "varies" && moveMeta.category === "status") continue;
+
+      const arrowIdx = ev.args.indexOf("->");
+      const hasExplicitArrowTarget =
+        arrowIdx >= 0 &&
+        arrowIdx + 1 < ev.args.length &&
+        /^p[12][ab]$/.test(ev.args[arrowIdx + 1]!);
+      const hasPositionalTarget = Boolean(ev.args[2] && /^p[12][ab]$/.test(ev.args[2]));
+      const hasProtectedTarget = Boolean(ev.protectedSlots && ev.protectedSlots.length > 0);
+      const hasExplicitOutcome = Boolean(
+        ev.comment && EXPLICIT_MOVE_OUTCOME_COMMENTS.has(ev.comment),
+      );
+
+      if (
+        hasExplicitArrowTarget ||
+        hasPositionalTarget ||
+        hasProtectedTarget ||
+        hasExplicitOutcome
+      ) {
+        continue;
+      }
+
+      let hasTargetOutcome = false;
+      for (let j = i + 1; j < turn.events.length; j++) {
+        const next = turn.events[j]!;
+        if (next.verb === "move" || next.verb === "switch") break;
+
+        const target = next.args[0] ?? "";
+        if (!target || target === actor) continue;
+
+        if (next.verb === "damage") {
+          const isResidual = Boolean(next.bracket && RESIDUAL_BRACKETS.has(next.bracket));
+          if (!isResidual) {
+            hasTargetOutcome = true;
+            break;
+          }
+          continue;
+        }
+
+        if (next.verb === "boost" || next.verb === "heal") {
+          hasTargetOutcome = true;
+          break;
+        }
+
+        if (next.verb === "item" && next.args[2] === "off") {
+          hasTargetOutcome = true;
+          break;
+        }
+
+        if (
+          moveMeta.category === "status" &&
+          (next.verb === "status" || next.verb === "item" || next.verb === "ability")
+        ) {
+          hasTargetOutcome = true;
+          break;
+        }
+      }
+
+      if (!hasTargetOutcome) {
+        errors.push(
+          anyhow(
+            `[MissingMoveTarget] Turn ${turn.turnNumber}: Move "${moveSlug}" used by ${actor} has no recorded target or outcome.`,
+          ),
+        );
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    return left(errors);
+  }
+  return right(turns);
+}
+
+/**
+ * 5. `@cmd` コマンドのターゲット必須検証
+ * 単体対象技（`single-target` / `single-ally`）および非サイコフィールド下の `expanding-force` について、
+ * `@cmd` にターゲットスロット（`p1a` / `p1b` / `p2a` / `p2b`）が記録されていない場合は検証失敗とする。
+ * 技の着弾先からの逆算は禁止されているため、コマンド選択UIから取得できなかった場合は成功扱いにしてはならない。
+ */
+export function validateCommandTargets(
+  turns: readonly TurnRecord[],
+): ValidateResult<readonly TurnRecord[]> {
+  const errors: MitamaError[] = [];
+  const slots = ["p1a", "p1b"] as const;
+
+  for (const turn of turns) {
+    const hasPsychicTerrain = turn.fieldEffects.some((f) => /^psychic\b/i.test(f.trim()));
+    for (let idx = 0; idx < slots.length; idx++) {
+      const slot = slots[idx]!;
+      const action = turn.actions[idx];
+      if (!action) continue;
+
+      const choice = action.choice.trim();
+      if (!choice || choice === "?" || choice === "pass" || choice.startsWith("switch ")) {
+        continue;
+      }
+
+      const tokens = choice.split(/\s+/);
+      const moveSlug = tokens[0] ?? "";
+      const targetSlot = tokens[1];
+      const moveMeta = moveByIdentifier.get(moveSlug);
+      if (!moveMeta) continue;
+
+      const requiresTarget =
+        moveSlug === "expanding-force"
+          ? !hasPsychicTerrain
+          : moveMeta.range === "single-target" || moveMeta.range === "single-ally";
+
+      if (requiresTarget && !(targetSlot && /^p[12][ab]$/.test(targetSlot))) {
+        errors.push(
+          anyhow(
+            `[MissingCommandTarget] Turn ${turn.turnNumber}: Command "${moveSlug}" for ${slot} requires a target slot.`,
+          ),
+        );
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    return left(errors);
+  }
+  return right(turns);
+}
+
 /**
  * PBN 文字列にレンダリングする前に、構造化されたターン情報・イベント列に対して
  * 1. 物理的サニタイズ（重複行動・自己攻撃ターゲットの除去）を適用
@@ -262,6 +424,8 @@ export function sanitizeAndValidateBattleLog(
     validateLeadActiveSlots(sanitizedTurns),
     validateNoSelfAttack(sanitizedTurns),
     validateNoDuplicateActionPerTurn(sanitizedTurns),
+    validateMoveTargets(sanitizedTurns),
+    validateCommandTargets(sanitizedTurns),
   );
 
   if (isLeft(validation)) {
