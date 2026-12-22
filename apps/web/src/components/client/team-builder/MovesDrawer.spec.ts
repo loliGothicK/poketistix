@@ -251,16 +251,14 @@ function findTruncatedMoves(locale: "en" | "ja", breakpoint: "sm" | "md" | "lg")
 
 describe("MovesDrawer — 採用率100%時に技名が省略されないこと (sm〜lg 全ブレークポイント)", () => {
   // --- Translation key existence checks ---
-  it.concurrent.for(MoveList)("EN: $identifier の技名が translation.json に存在し空でない", (move, { expect }) => {
-    const name = enMoves[move.identifier]?.name;
-    expect(name, `moves.${move.identifier}.name が en/translation.json に存在しない`).toBeDefined();
-    expect(name?.trim(), `moves.${move.identifier}.name が空`).not.toBe("");
+  it("EN: 全技名が translation.json に存在し空でない", () => {
+    const missing = MoveList.filter((m) => !enMoves[m.identifier]?.name?.trim()).map((m) => m.identifier);
+    expect(missing).toEqual([]);
   });
 
-  it.concurrent.for(MoveList)("JA: $identifier の技名が translation.json に存在し空でない", (move, { expect }) => {
-    const name = jaMoves[move.identifier]?.name;
-    expect(name, `moves.${move.identifier}.name が ja/translation.json に存在しない`).toBeDefined();
-    expect(name?.trim(), `moves.${move.identifier}.name が空`).not.toBe("");
+  it("JA: 全技名が translation.json に存在し空でない", () => {
+    const missing = MoveList.filter((m) => !jaMoves[m.identifier]?.name?.trim()).map((m) => m.identifier);
+    expect(missing).toEqual([]);
   });
 
   // --- Truncation checks per breakpoint ---

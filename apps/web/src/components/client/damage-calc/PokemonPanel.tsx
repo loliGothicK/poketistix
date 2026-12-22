@@ -245,7 +245,7 @@ export function PokemonPanel({
   return (
     <SurfaceCard
       sx={[
-        { px: { xs: 2, md: 1.5, lg: 2.5 }, py: { xs: 2.5, md: 1.5, lg: 2.5 } },
+        { px: { xs: 1.5, md: 1.5, lg: 2.5 }, py: { xs: 2.5, md: 1.5, lg: 2.5 } },
         ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
       ]}
     >
@@ -449,7 +449,12 @@ export function PokemonPanel({
               <Stack
                 key={statKey}
                 direction="row"
-                sx={{ alignItems: "center", gap: { xs: 0.5, md: 0.5, lg: 1 }, flexWrap: "nowrap" }}
+                sx={{
+                  alignItems: "center",
+                  columnGap: { xs: 0.5, md: 0.5, lg: 1 },
+                  rowGap: { xs: 1.25 },
+                  flexWrap: { xs: "wrap", md: "nowrap" },
+                }}
               >
                 <EvField
                   statLabel={t(meta.labelKey)}
@@ -525,6 +530,18 @@ export function PokemonPanel({
                     step={1}
                     size="small"
                     width={{ xs: 72, md: 96, lg: 140 }}
+                    sx={(theme) => ({
+                      flexShrink: 0,
+                      [theme.breakpoints.down("md")]: {
+                        "& .MuiInputBase-input": {
+                          px: 0.5,
+                          textAlign: "center",
+                        },
+                        "& .MuiInputAdornment-root button": {
+                          px: 0.25,
+                        },
+                      },
+                    })}
                     onValueChange={(v) =>
                       onChange((prev) => ({ ...prev, hpPercent: v == null ? 100 : v }))
                     }
@@ -539,6 +556,18 @@ export function PokemonPanel({
                     step={1}
                     size="small"
                     width={{ xs: 72, md: 76, lg: 96 }}
+                    sx={(theme) => ({
+                      flexShrink: 0,
+                      [theme.breakpoints.down("md")]: {
+                        "& .MuiInputBase-input": {
+                          px: 0.5,
+                          textAlign: "center",
+                        },
+                        "& .MuiInputAdornment-root button": {
+                          px: 0.25,
+                        },
+                      },
+                    })}
                     format={{ signDisplay: "exceptZero" }}
                     onValueChange={(v) =>
                       onChange((prev) => ({

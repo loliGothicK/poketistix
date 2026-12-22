@@ -1062,18 +1062,20 @@ export function Training({
 
         {/* タブ 1: EV Spreads */}
         <Box sx={{ display: activeTab === 1 ? "block" : "none" }}>
-          <Stack spacing={{ xs: 1.5, md: 1.5 }}>
+          <Stack spacing={{ xs: 1.5, md: 0.75, lg: 1.5 }}>
             <Stack
               direction="row"
               sx={{
                 justifyContent: "space-between",
                 alignItems: "center",
-                mb: 2,
+                mb: { xs: 1, md: 0.25, lg: 1.5 },
                 flexWrap: "wrap",
-                gap: 1,
+                gap: { xs: 1, md: 0.75, lg: 1 },
               }}
             >
-              <Typography variant="h6">{t("teamBuilder.tabEvSpreads")}</Typography>
+              <Typography variant="h6" sx={{ fontSize: { md: "0.95rem", lg: "1.25rem" } }}>
+                {t("teamBuilder.tabEvSpreads")}
+              </Typography>
 
               <Stack
                 direction="row"
@@ -1085,13 +1087,14 @@ export function Training({
                     variant="outlined"
                     size="small"
                     color="error"
-                    startIcon={<GpsFixed sx={{ fontSize: "1rem" }} />}
+                    startIcon={<GpsFixed sx={{ fontSize: { md: "0.9rem", lg: "1rem" } }} />}
                     onClick={() => setOffenseModalOpen(true)}
                     sx={{
                       textTransform: "none",
                       fontWeight: 600,
-                      px: 1.5,
-                      py: 0.5,
+                      px: { xs: 1.5, md: 1, lg: 1.5 },
+                      py: { xs: 0.5, md: 0.25, lg: 0.5 },
+                      fontSize: { md: "0.78rem", lg: "0.8125rem" },
                       borderRadius: 1.5,
                     }}
                   >
@@ -1104,13 +1107,14 @@ export function Training({
                     variant="outlined"
                     size="small"
                     color="secondary"
-                    startIcon={<Shield sx={{ fontSize: "1rem" }} />}
+                    startIcon={<Shield sx={{ fontSize: { md: "0.9rem", lg: "1rem" } }} />}
                     onClick={() => setSurvivalModalOpen(true)}
                     sx={{
                       textTransform: "none",
                       fontWeight: 600,
-                      px: 1.5,
-                      py: 0.5,
+                      px: { xs: 1.5, md: 1, lg: 1.5 },
+                      py: { xs: 0.5, md: 0.25, lg: 0.5 },
+                      fontSize: { md: "0.78rem", lg: "0.8125rem" },
                       borderRadius: 1.5,
                     }}
                   >
@@ -1127,8 +1131,9 @@ export function Training({
                     sx={{
                       textTransform: "none",
                       fontWeight: 600,
-                      px: 1.5,
-                      py: 0.5,
+                      px: { xs: 1.5, md: 1, lg: 1.5 },
+                      py: { xs: 0.5, md: 0.25, lg: 0.5 },
+                      fontSize: { md: "0.78rem", lg: "0.8125rem" },
                       borderRadius: 1.5,
                     }}
                   >
@@ -1460,29 +1465,32 @@ export function Training({
                         sx={{
                           display: "grid",
                           alignItems: "center",
-                          columnGap: { xs: 1, md: 2.5 },
+                          columnGap: { xs: 1, md: 1.5, lg: 2.5 },
                           rowGap: { xs: 0.5, md: 0.5 },
                           gridTemplateColumns: {
                             xs: "min-content 1fr auto auto",
-                            md: "86px 1fr auto 56px",
+                            md: "76px 1fr auto 48px",
+                            lg: "86px 1fr auto 56px",
                           },
                           gridTemplateAreas: {
                             xs: `"label label number value" "slider slider slider slider"`,
                             md: `"label slider number value"`,
                           },
-                          border: { xs: "none", md: "1px solid" },
+                          borderWidth: { xs: 0, md: 1 },
+                          borderStyle: "solid",
                           borderColor: isPlus
-                            ? alpha(theme.palette.error.main, 0.2)
+                            ? alpha(theme.palette.error.main, 0.35)
                             : isMinus
-                              ? alpha(theme.palette.info.main, 0.2)
-                              : theme.palette.dividerSoft,
+                              ? alpha(theme.palette.info.main, 0.35)
+                              : "divider",
                           bgcolor: {
                             xs: "transparent",
                             md: "background.paperTint",
                           },
                           transition: "border-color 0.2s, background-color 0.2s",
-                          p: { xs: 1, md: 2 },
-                          borderRadius: { xs: 0, md: 2 },
+                          px: { xs: 1, md: 1.5, lg: 2 },
+                          py: { xs: 1, md: 0.5, lg: 1.5 },
+                          borderRadius: { xs: 0, md: 1 },
                         }}
                       >
                         {/* ステータス名と性格補正トグル */}
@@ -1501,6 +1509,7 @@ export function Training({
                               fontWeight: "bold",
                               textTransform: "uppercase",
                               lineHeight: 1,
+                              fontSize: { md: "0.85rem", lg: "1rem" },
                             }}
                           >
                             {t(`teamBuilder.status.${stat}.name`)}
@@ -1576,12 +1585,14 @@ export function Training({
                           step={1}
                           min={0}
                           max={MAX_EV_PER_STAT}
+                          size={isTablet ? "small" : "medium"}
                           disabled={maxAvailable <= 0 && currentEv === 0}
                           onChange={(_, value) => updateEv(value as number)}
                           marks={efficientMarks || false}
                           sx={{
                             gridArea: "slider",
                             color: "primary.main",
+                            py: { md: 1, lg: undefined },
                             "& .MuiSlider-mark": {
                               backgroundColor: "error.main",
                               width: 3,
@@ -1597,7 +1608,7 @@ export function Training({
                         <Box
                           sx={{
                             gridArea: "number",
-                            width: { xs: 72, md: 96 },
+                            width: { xs: 72, md: 80, lg: 96 },
                             display: "flex",
                             alignItems: "center",
                             "& .MuiFormControl-root": { width: "100%" },
@@ -1607,6 +1618,8 @@ export function Training({
                               width: "auto",
                               minWidth: 0,
                               textAlign: "center",
+                              py: { md: 0.5, lg: undefined },
+                              fontSize: { md: "0.875rem", lg: "1rem" },
                             },
                           }}
                         >
@@ -1631,6 +1644,7 @@ export function Training({
                             textAlign: "right",
                             whiteSpace: "nowrap",
                             fontWeight: 700,
+                            fontSize: { md: "1.15rem", lg: "1.5rem" },
                             color: isPlus ? "error.main" : isMinus ? "info.main" : "inherit",
                           }}
                         >
@@ -1659,7 +1673,7 @@ export function Training({
 
                   <Divider />
 
-                  <Typography>
+                  <Typography sx={{ fontSize: { md: "0.875rem", lg: "1rem" } }}>
                     {t("teamBuilder.remainingEvs", { remaining: remainingEvs })}
                   </Typography>
                 </>

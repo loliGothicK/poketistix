@@ -315,14 +315,27 @@ export function OffenseTuningModal({
       fullWidth
       slotProps={{
         paper: {
-          sx: {
+          sx: (muiTheme) => ({
             borderRadius: 3,
             p: 0.5,
-          },
+            [muiTheme.breakpoints.down("sm")]: {
+              m: 1.5,
+              width: "calc(100% - 24px)",
+              maxWidth: "calc(100% - 24px)",
+            },
+          }),
         },
       }}
     >
-      <DialogTitle sx={{ pb: 1.5, fontWeight: 700 }}>
+      <DialogTitle
+        sx={(muiTheme) => ({
+          pb: 1.5,
+          fontWeight: 700,
+          [muiTheme.breakpoints.down("sm")]: {
+            px: 2,
+          },
+        })}
+      >
         <Stack
           direction="row"
           spacing={1.5}
@@ -359,7 +372,17 @@ export function OffenseTuningModal({
         </Stack>
       </DialogTitle>
 
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <DialogContent
+        dividers
+        sx={(muiTheme) => ({
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+          [muiTheme.breakpoints.down("sm")]: {
+            px: 1.5,
+          },
+        })}
+      >
         {learnedAttackMoveIds.length === 0 && (
           <Alert severity="info">{t("teamBuilder.offenseNoAttackMoves")}</Alert>
         )}
@@ -624,7 +647,15 @@ export function OffenseTuningModal({
         )}
       </DialogContent>
 
-      <DialogActions sx={{ px: 3, pb: 2 }}>
+      <DialogActions
+        sx={(muiTheme) => ({
+          px: 3,
+          pb: 2,
+          [muiTheme.breakpoints.down("sm")]: {
+            px: 2,
+          },
+        })}
+      >
         <Button onClick={onClose} color="inherit">
           {t("teamBuilder.survivalClose")}
         </Button>

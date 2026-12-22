@@ -14,72 +14,44 @@ const moves = [...new Set(championsPokemonList.flatMap((poke) => poke.moves))].m
   return move.identifier;
 });
 
-describe("en: move.name for all available moves", () => {
-  // 2. プリミティブ配列のためのプレースホルダー (%s) を使用
-  it.concurrent.for(moves)("%s", (identifier) => {
-    // 3. 型アサーションと toHaveProperty で一度に検証
-    expect(enMoves as Record<string, { name?: string }>).toHaveProperty([identifier, "name"]);
-  });
-});
-
-describe("en: move.effect for all available moves", () => {
-  // 2. プリミティブ配列のためのプレースホルダー (%s) を使用
-  it.concurrent.for(moves)("%s", (identifier) => {
-    // 3. 型アサーションと toHaveProperty で一度に検証
-    expect(enMoves as Record<string, { effect?: string }>).toHaveProperty([identifier, "effect"]);
-  });
-});
-
-describe("ja: move.name for all available moves", () => {
-  // 2. プリミティブ配列のためのプレースホルダー (%s) を使用
-  it.concurrent.for(moves)("%s", (identifier) => {
-    // 3. 型アサーションと toHaveProperty で一度に検証
-    expect(jaMoves as Record<string, { name?: string }>).toHaveProperty([identifier, "name"]);
-  });
-});
-
-describe("ja: move.effect for all available moves", () => {
-  // 2. プリミティブ配列のためのプレースホルダー (%s) を使用
-  it.concurrent.for(moves)("%s", (identifier) => {
-    // 3. 型アサーションと toHaveProperty で一度に検証
-    expect(jaMoves as Record<string, { effect?: string }>).toHaveProperty([identifier, "effect"]);
-  });
-});
+const enMoveRecord = enMoves as Record<string, { name?: string; effect?: string }>;
+const jaMoveRecord = jaMoves as Record<string, { name?: string; effect?: string }>;
+const enAbilityRecord = enAbilities as Record<string, { name?: string; effect?: string }>;
+const jaAbilityRecord = jaAbilities as Record<string, { name?: string; effect?: string }>;
 
 const abilities = [...new Set(championsPokemonList.flatMap((poke) => poke.abilities))].map((id) => {
   const ability = abilityById.get(id);
-  if (!ability) throw new Error(`Move ID ${ability} is missing in moveById data.`);
+  if (!ability) throw new Error(`Ability ID ${id} is missing in abilityById data.`);
   return ability.identifier;
 });
 
-describe("en: move.name for all available abilities", () => {
-  // 2. プリミティブ配列のためのプレースホルダー (%s) を使用
-  it.concurrent.for(abilities)("%s", (identifier) => {
-    // 3. 型アサーションと toHaveProperty で一度に検証
-    expect(enAbilities as Record<string, { name?: string }>).toHaveProperty([identifier, "name"]);
-  });
-});
+function findMissingFields(
+  identifiers: readonly string[],
+  record: Record<string, { name?: string; effect?: string }>,
+): string[] {
+  const missing: string[] = [];
+  for (const id of identifiers) {
+    const entry = record[id];
+    if (!entry || !("name" in entry)) missing.push(`${id}.name`);
+    if (!entry || !("effect" in entry)) missing.push(`${id}.effect`);
+  }
+  return missing;
+}
 
-describe("en: move.effect for all available abilities", () => {
-  // 2. プリミティブ配列のためのプレースホルダー (%s) を使用
-  it.concurrent.for(abilities)("%s", (identifier) => {
-    // 3. 型アサーションと toHaveProperty で一度に検証
-    expect(enAbilities as Record<string, { effect?: string }>).toHaveProperty([identifier, "effect"]);
+describe("champions-pokemon translations", () => {
+  it("has EN name and effect for all available moves", () => {
+    expect(findMissingFields(moves, enMoveRecord)).toEqual([]);
   });
-});
 
-describe("ja: move.name for all available abilities", () => {
-  // 2. プリミティブ配列のためのプレースホルダー (%s) を使用
-  it.concurrent.for(abilities)("%s", (identifier) => {
-    // 3. 型アサーションと toHaveProperty で一度に検証
-    expect(jaAbilities as Record<string, { name?: string }>).toHaveProperty([identifier, "name"]);
+  it("has JA name and effect for all available moves", () => {
+    expect(findMissingFields(moves, jaMoveRecord)).toEqual([]);
   });
-});
 
-describe("ja: move.effect for all available abilities", () => {
-  // 2. プリミティブ配列のためのプレースホルダー (%s) を使用
-  it.concurrent.for(abilities)("%s", (identifier) => {
-    // 3. 型アサーションと toHaveProperty で一度に検証
-    expect(jaAbilities as Record<string, { effect?: string }>).toHaveProperty([identifier, "effect"]);
+  it("has EN name and effect for all available abilities", () => {
+    expect(findMissingFields(abilities, enAbilityRecord)).toEqual([]);
+  });
+
+  it("has JA name and effect for all available abilities", () => {
+    expect(findMissingFields(abilities, jaAbilityRecord)).toEqual([]);
   });
 });

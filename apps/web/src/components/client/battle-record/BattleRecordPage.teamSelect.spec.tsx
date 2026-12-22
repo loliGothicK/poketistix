@@ -98,7 +98,7 @@ describe("BattleRecordPage team selection", () => {
     renderPage(client);
 
     await waitFor(() => {
-      expect(screen.getByRole("combobox", { name: "battleRecord.team" })).toBeDefined();
+      expect(document.querySelector('input.MuiSelect-nativeInput[value="team-a"]')).not.toBeNull();
     });
 
     // Sync で Team B が追加された
@@ -108,9 +108,13 @@ describe("BattleRecordPage team selection", () => {
     });
 
     const teamCombo = screen.getByRole("combobox", { name: "battleRecord.team" });
-    fireEvent.mouseDown(teamCombo);
+    await act(async () => {
+      fireEvent.mouseDown(teamCombo);
+    });
     const options = await screen.findAllByRole("option", { name: "Team B" });
-    fireEvent.click(options[0]);
+    await act(async () => {
+      fireEvent.click(options[0]);
+    });
 
     await waitFor(() => {
       expect(store.get(activeTeamIdAtom)).toBe("team-b");

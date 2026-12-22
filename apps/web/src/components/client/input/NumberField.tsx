@@ -8,6 +8,7 @@ import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { ReactNode, useId } from "react";
 import { SystemCssProperties } from "@mui/system";
+import type { SxProps, Theme } from "@mui/material/styles";
 
 /**
  * This component is a placeholder for FormControl to correctly set the shrink label state on SSR.
@@ -23,12 +24,14 @@ export default function NumberField({
   error,
   size = "medium",
   width,
+  sx,
   ...other
 }: BaseNumberField.Root.Props & {
   readonly label?: ReactNode;
   readonly size?: "small" | "medium";
   readonly error?: boolean;
   readonly width?: SystemCssProperties["width"];
+  readonly sx?: SxProps<Theme>;
 }) {
   let id = useId();
   if (idProp) {
@@ -45,9 +48,7 @@ export default function NumberField({
           required={state.required}
           error={error}
           variant="outlined"
-          sx={{
-            width,
-          }}
+          sx={[{ width }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
         >
           {props.children}
         </FormControl>

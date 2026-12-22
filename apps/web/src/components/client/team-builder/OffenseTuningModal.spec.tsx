@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor, act } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { createTheme } from "@mui/material";
 import { OffenseTuningModal } from "@/components/client/team-builder/OffenseTuningModal";
@@ -118,25 +118,27 @@ describe("OffenseTuningModal", () => {
     expect(within(listbox).queryByText("moves.acrobatics.name")).toBeNull();
   });
 
-  it("shows empty notice and disables apply button when no attacking moves are learned", () => {
+  it("shows empty notice and disables apply button when no attacking moves are learned", async () => {
     const statusOnlyCharizard: TrainedPokemon = {
       ...baseCharizard,
       moves: [187, null, null, null], // belly-drum only
     };
 
-    render(
-      <ThemeProvider theme={theme}>
-        <OffenseTuningModal
-          open={true}
-          onClose={vi.fn()}
-          onApply={vi.fn()}
-          ongoing={statusOnlyCharizard}
-          activePokemon={charizardData}
-          displayedAbilityId={66}
-          remainingEvs={34}
-        />
-      </ThemeProvider>,
-    );
+    await act(async () => {
+      render(
+        <ThemeProvider theme={theme}>
+          <OffenseTuningModal
+            open={true}
+            onClose={vi.fn()}
+            onApply={vi.fn()}
+            ongoing={statusOnlyCharizard}
+            activePokemon={charizardData}
+            displayedAbilityId={66}
+            remainingEvs={34}
+          />
+        </ThemeProvider>,
+      );
+    });
 
     expect(screen.getByText("teamBuilder.offenseNoAttackMoves")).toBeTruthy();
     const applyButton = screen.getByRole("button", {
