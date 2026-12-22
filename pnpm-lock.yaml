@@ -496,8 +496,8 @@ importers:
         specifier: 7.0.0-dev.20260707.2
         version: 7.0.0-dev.20260707.2
       '@vercel/config':
-        specifier: 0.16.2
-        version: 0.16.2
+        specifier: 0.16.5
+        version: 0.16.5
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
@@ -4143,12 +4143,12 @@ packages:
       vue-router:
         optional: true
 
-  '@vercel/config@0.16.2':
-    resolution: {integrity: sha512-x4eiEePYJn7PUwiGuj+gK7bjLV9skr9DAqxWkpcy0lLnuZ5hcM10qI4/eM/uMwly5vYqVUUe/WvZXBfWVqC60w==}
+  '@vercel/config@0.16.5':
+    resolution: {integrity: sha512-whaeiqJzx1i1pgYVRLtizWa8C2r1t9QMLWR2SphMkp9oDjJzlU6bYVpyR4p9XZq5Axv/t4s0WlzVf0Pthz9ycA==}
     hasBin: true
 
-  '@vercel/routing-utils@6.6.4':
-    resolution: {integrity: sha512-GKyPohh/5NeyM6wmjVpMlpnP8rp9DZkKW4If1k4sZQPt/EMJ5L2IrzWKhKfWBx9pif5ZTwRZMAnX6VfbIHstgQ==}
+  '@vercel/routing-utils@6.6.6':
+    resolution: {integrity: sha512-P5Q2PXLTvdJHb02q+Hrq/r5BrDRMW9vQDiXq1TY2XiPFM3YTLGQeg2VlCaw6cDYRFVvUVTQqWyJQRIYulQsZJA==}
 
   '@vercel/speed-insights@2.1.1':
     resolution: {integrity: sha512-gaaFVQ4Rv5IfuGU5qpvN1h+A+XvezAJZOMHAziapyWqLPzq3dmS+hUNeuAJcD55zUYAfrJIMTbSh39+xElp0+Q==}
@@ -9215,13 +9215,13 @@ snapshots:
       next: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
 
-  '@vercel/config@0.16.2':
+  '@vercel/config@0.16.5':
     dependencies:
-      '@vercel/routing-utils': 6.6.4
+      '@vercel/routing-utils': 6.6.6
       pretty-cache-header: 1.0.0
       zod: 4.6.7
 
-  '@vercel/routing-utils@6.6.4':
+  '@vercel/routing-utils@6.6.6':
     dependencies:
       path-to-regexp: 6.1.0
       path-to-regexp-updated: path-to-regexp@6.3.0
