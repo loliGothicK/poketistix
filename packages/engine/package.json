@@ -40,7 +40,7 @@
     "@pkmn/sim": "catalog:",
     "@poketistix/data": "workspace:*",
     "@types/node": "catalog:",
-    "glob": "15.0.5",
+    "glob": "15.0.15",
     "outdent": "catalog:",
     "oxfmt": "catalog:",
     "oxlint-plugin-eslint": "catalog:",
