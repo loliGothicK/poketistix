@@ -116,7 +116,7 @@
     "@vercel/config": "0.16.2",
     "drizzle-kit": "0.31.11",
     "happy-dom": "21.0.4",
-    "inquirer": "16.0.0",
+    "inquirer": "16.0.3",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
